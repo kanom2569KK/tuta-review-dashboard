@@ -1,0 +1,17 @@
+{
+  "name": "TUTAตอบรีวิว — แดชบอร์ดจัดการรีวิว",
+  "short_name": "TUTAตอบรีวิว",
+  "description": "แดชบอร์ดตอบรีวิวสำหรับ ตลาดอุดมสุขกบินทร์บุรี รองรับทั้งตอบเองและ Agent ตรวจสอบก่อนตกลง",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#08241b",
+  "theme_color": "#08241b",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
