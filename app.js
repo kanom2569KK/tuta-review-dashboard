@@ -99,6 +99,15 @@
   let currentModalReviewId = null;
   let currentModalTone = settings.defaultTone;
   let openManualIds = new Set();
+  let gbpState = {
+    backendAvailable: false,
+    configured: false,
+    connected: false,
+    accountName: "",
+    locationName: "",
+    locationTitle: "",
+  };
+  let discoveredLocations = [];
 
   // DOM References
   const reviewListEl = document.getElementById("reviewList");
@@ -434,7 +443,7 @@
           )}</textarea>
           <div class="card-actions">
             <button type="button" class="btn btn-success" data-action="submit-manual" data-id="${r.id}">
-              บันทึกและคัดลอกคำตอบ (ตอบเอง)
+              ${r.isLiveGoogle ? "บันทึกและส่งขึ้น Google จริงทันที (ตอบเอง)" : "บันทึกและคัดลอกคำตอบ (ตอบเอง)"}
             </button>
             <button type="button" class="btn btn-ghost" data-action="close-manual" data-id="${r.id}">ยกเลิก</button>
           </div>
@@ -541,6 +550,9 @@
 
     approvalTextarea.value = review.agentDraft || generateLocalAgentReply(review, currentModalTone);
     confirmSafeCheckbox.checked = false;
+    btnApproveAndCopy.textContent = review.isLiveGoogle
+      ? "ตกลง อนุมัติและส่งขึ้น Google จริงทันที"
+      : "ตกลง อนุมัติและคัดลอกคำตอบ (โหมดทดลอง)";
 
     updateToneButtons();
     validateApprovalModal();
@@ -664,15 +676,29 @@
         showToast("กรุณาพิมพ์คำตอบก่อนบันทึก");
         return;
       }
+      if (review.isLiveGoogle && review.gbpReviewName) {
+        btn.disabled = true;
+        btn.textContent = "กำลังส่งคำตอบขึ้น Google จริง...";
+        const ok = await postRealGoogleReply(review.gbpReviewName, replyText);
+        if (!ok) {
+          btn.disabled = false;
+          btn.textContent = "บันทึกและส่งขึ้น Google จริงทันที (ตอบเอง)";
+          return;
+        }
+      }
       review.finalReply = replyText;
       review.status = "replied";
       review.replyMode = "manual";
-      review.repliedAt = "เมื่อสักครู่";
+      review.repliedAt = review.isLiveGoogle ? "ส่งขึ้น Google จริงแล้ว" : "เมื่อสักครู่";
       openManualIds.delete(id);
       saveReviews();
       render();
-      const copied = await copyToClipboard(replyText);
-      showToast(copied ? "บันทึกและคัดลอกคำตอบแล้ว พร้อมวางใน Google" : "บันทึกคำตอบเรียบร้อยแล้ว");
+      if (review.isLiveGoogle) {
+        showToast("ส่งคำตอบขึ้น Google Business Profile จริงเรียบร้อยแล้ว");
+      } else {
+        const copied = await copyToClipboard(replyText);
+        showToast(copied ? "บันทึกและคัดลอกคำตอบแล้ว พร้อมวางใน Google" : "บันทึกคำตอบเรียบร้อยแล้ว");
+      }
     } else if (action === "copy-reply") {
       const copied = await copyToClipboard(review.finalReply);
       showToast(copied ? "คัดลอกคำตอบลงคลิปบอร์ดแล้ว" : "ไม่สามารถคัดลอกอัตโนมัติได้");
@@ -734,20 +760,37 @@
     const review = reviews.find((r) => r.id === currentModalReviewId);
     if (!review) return;
     const finalText = approvalTextarea.value.trim();
+
+    if (review.isLiveGoogle && review.gbpReviewName) {
+      btnApproveAndCopy.disabled = true;
+      btnApproveAndCopy.textContent = "กำลังส่งคำตอบขึ้น Google จริง...";
+      const ok = await postRealGoogleReply(review.gbpReviewName, finalText);
+      if (!ok) {
+        validateApprovalModal();
+        btnApproveAndCopy.textContent = "ตกลง อนุมัติและส่งขึ้น Google จริงทันที";
+        return;
+      }
+    }
+
     review.finalReply = finalText;
     review.agentDraft = finalText;
     review.status = "replied";
     review.replyMode = "agent";
-    review.repliedAt = "อนุมัติเมื่อสักครู่";
+    review.repliedAt = review.isLiveGoogle ? "อนุมัติและส่งขึ้น Google จริงแล้ว" : "อนุมัติเมื่อสักครู่";
     saveReviews();
     approvalDialog.close();
     render();
-    const copied = await copyToClipboard(finalText);
-    showToast(
-      copied
-        ? "อนุมัติและคัดลอกคำตอบแล้ว นำไปวางใน Google Business Profile ได้เลย"
-        : "อนุมัติคำตอบเรียบร้อยแล้ว"
-    );
+
+    if (review.isLiveGoogle) {
+      showToast("อนุมัติและส่งคำตอบขึ้น Google Business Profile จริงเรียบร้อยแล้ว");
+    } else {
+      const copied = await copyToClipboard(finalText);
+      showToast(
+        copied
+          ? "อนุมัติและคัดลอกคำตอบแล้ว นำไปวางใน Google Business Profile ได้เลย"
+          : "อนุมัติคำตอบเรียบร้อยแล้ว"
+      );
+    }
   });
 
   // Add Review Modal
@@ -794,8 +837,188 @@
     );
   });
 
+  // Google Business Profile Live API Bridge Functions
+  async function refreshGbpStatus() {
+    const badge = document.getElementById("gbpLiveBadge");
+    const detail = document.getElementById("gbpStatusDetail");
+    try {
+      const res = await fetch("/api/gbp/status");
+      if (!res.ok) throw new Error("no backend");
+      const data = await res.json();
+      gbpState = { backendAvailable: true, ...data };
+
+      if (data.connected) {
+        badge.className = "status-pill pill-replied";
+        badge.textContent = data.locationTitle
+          ? `เชื่อมต่อ Google จริง: ${data.locationTitle}`
+          : "เชื่อมต่อ Google จริงแล้ว (เลือกร้านในตั้งค่า)";
+        if (detail) {
+          detail.textContent = data.locationTitle
+            ? `สถานะ: เชื่อมต่อบัญชี Google จริงแล้ว — ร้าน: ${data.locationTitle}`
+            : "สถานะ: เชื่อมต่อบัญชี Google แล้ว — กรุณากด 'ค้นหาร้านค้า/สาขา'";
+        }
+      } else {
+        badge.className = "status-pill pill-unanswered";
+        badge.textContent = "โหมดทดลอง (ยังไม่เชื่อม Google จริง)";
+        if (detail) {
+          detail.textContent = data.configured
+            ? "สถานะ: บันทึก Client ID/Secret แล้ว — กด 'บันทึกคีย์และล็อกอิน Google' เพื่อเชื่อมต่อ"
+            : "สถานะ: ยังไม่ได้ใส่ Google OAuth Client ID / Client Secret";
+        }
+      }
+    } catch {
+      gbpState.backendAvailable = false;
+      badge.className = "status-pill pill-unanswered";
+      badge.textContent = "โหมดเว็บสแตติก (เปิดผ่าน localhost เพื่อเชื่อม Google จริง)";
+      if (detail) {
+        detail.textContent = "หมายเหตุ: การเชื่อมต่อ Google จริงต้องเปิดผ่านเซิร์ฟเวอร์ในเครื่อง (http://localhost:5179)";
+      }
+    }
+  }
+
+  async function postRealGoogleReply(gbpReviewName, comment) {
+    try {
+      const res = await fetch("/api/gbp/reply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ gbpReviewName, comment }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(`ส่งขึ้น Google ไม่สำเร็จ: ${data.error || res.status}`);
+        return false;
+      }
+      return true;
+    } catch (err) {
+      showToast(`เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ: ${err.message}`);
+      return false;
+    }
+  }
+
+  async function syncRealGoogleReviews() {
+    if (!gbpState.backendAvailable) {
+      showToast("กรุณาเปิดผ่านไอคอนบนเดสก์ท็อป (http://localhost:5179) เพื่อเชื่อม Google จริง");
+      return;
+    }
+    if (!gbpState.connected) {
+      showToast("ยังไม่ได้เชื่อมต่อ Google — กำลังเปิดหน้าตั้งค่าเชื่อมต่อให้ครับ");
+      document.getElementById("btnOpenSettings").click();
+      return;
+    }
+
+    const syncBtn = document.getElementById("btnSyncGoogle");
+    syncBtn.disabled = true;
+    syncBtn.textContent = "กำลังดึงรีวิวจริงจาก Google...";
+    try {
+      const res = await fetch("/api/gbp/reviews");
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "ไม่สามารถดึงรีวิวจาก Google ได้");
+        return;
+      }
+
+      // Preserve any existing local agentDrafts for unanswered live reviews
+      const draftById = new Map(reviews.map((r) => [r.id, r.agentDraft]));
+      reviews = (data.reviews || []).map((r) => {
+        const oldDraft = draftById.get(r.id);
+        if (r.status === "unanswered" && oldDraft) {
+          return { ...r, agentDraft: oldDraft, status: "pending_approval" };
+        }
+        return r;
+      });
+      if (data.locationTitle) {
+        settings.businessName = data.locationTitle;
+        saveSettings();
+      }
+      saveReviews();
+      render();
+      showToast(`ดึงรีวิวจริงจาก Google สำเร็จ ${reviews.length} รายการ`);
+    } catch (err) {
+      showToast(`ดึงรีวิวไม่สำเร็จ: ${err.message}`);
+    } finally {
+      syncBtn.disabled = false;
+      syncBtn.textContent = "ดึงรีวิวจริงจาก Google";
+    }
+  }
+
+  document.getElementById("btnSyncGoogle")?.addEventListener("click", syncRealGoogleReviews);
+
+  document.getElementById("btnConnectGoogle")?.addEventListener("click", async () => {
+    if (!gbpState.backendAvailable) {
+      showToast("กรุณาเปิดผ่าน http://localhost:5179 เพื่อเชื่อมต่อ Google Business Profile");
+      return;
+    }
+    const clientId = document.getElementById("setGbpClientId").value.trim();
+    const clientSecret = document.getElementById("setGbpClientSecret").value.trim();
+    if (!clientId) {
+      showToast("กรุณากรอก Google OAuth Client ID ก่อน");
+      return;
+    }
+    await fetch("/api/gbp/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clientId, clientSecret }),
+    });
+    const res = await fetch("/api/gbp/auth-url");
+    const data = await res.json();
+    if (!res.ok || !data.url) {
+      showToast(data.error || "สร้างลิงก์ล็อกอิน Google ไม่สำเร็จ");
+      return;
+    }
+    window.location.href = data.url;
+  });
+
+  document.getElementById("btnFetchLocations")?.addEventListener("click", async () => {
+    const res = await fetch("/api/gbp/locations");
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.error || "ดึงรายชื่อร้านค้าไม่สำเร็จ");
+      return;
+    }
+    discoveredLocations = data.locations || [];
+    const wrap = document.getElementById("gbpLocationWrap");
+    const sel = document.getElementById("setGbpLocation");
+    if (discoveredLocations.length === 0) {
+      showToast("ไม่พบร้านค้าในบัญชี Google นี้");
+      return;
+    }
+    sel.innerHTML = discoveredLocations
+      .map(
+        (loc, idx) =>
+          `<option value="${idx}" ${loc.locationName === data.selected ? "selected" : ""}>${escapeHtml(
+            loc.title
+          )} (${escapeHtml(loc.accountDisplayName)})</option>`
+      )
+      .join("");
+    wrap.style.display = "flex";
+    await refreshGbpStatus();
+    showToast(`พบร้านค้า ${discoveredLocations.length} แห่ง — เลือกแล้วกดบันทึก`);
+  });
+
+  document.getElementById("setGbpLocation")?.addEventListener("change", async (e) => {
+    const loc = discoveredLocations[Number(e.target.value)];
+    if (!loc) return;
+    await fetch("/api/gbp/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        accountName: loc.accountName,
+        locationName: loc.locationName,
+        locationTitle: loc.title,
+      }),
+    });
+    await refreshGbpStatus();
+    showToast(`เลือกร้าน: ${loc.title}`);
+  });
+
+  document.getElementById("btnDisconnectGoogle")?.addEventListener("click", async () => {
+    await fetch("/api/gbp/disconnect", { method: "POST" });
+    await refreshGbpStatus();
+    showToast("ยกเลิกการเชื่อมต่อบัญชี Google แล้ว (กลับสู่โหมดทดลอง)");
+  });
+
   // Settings Modal
-  document.getElementById("btnOpenSettings").addEventListener("click", () => {
+  document.getElementById("btnOpenSettings").addEventListener("click", async () => {
     document.getElementById("setBusinessName").value = settings.businessName;
     document.getElementById("setPoliteWord").value = settings.politeWord;
     document.getElementById("setDefaultTone").value = settings.defaultTone;
@@ -803,6 +1026,10 @@
     document.getElementById("setEinkMode").value = settings.theme || "ci-green";
     document.getElementById("setFontScale").value = settings.fontScale || "large";
     document.getElementById("setShowPageBar").checked = settings.showPageBar !== false;
+    await refreshGbpStatus();
+    if (gbpState.clientId) {
+      document.getElementById("setGbpClientId").value = gbpState.clientId;
+    }
     settingsDialog.showModal();
   });
 
@@ -889,4 +1116,11 @@
     );
   });
   render();
+  refreshGbpStatus().then(() => {
+    if (new URLSearchParams(window.location.search).get("gbp") === "connected") {
+      history.replaceState({}, "", "/");
+      showToast("เชื่อมต่อบัญชี Google Business Profile สำเร็จแล้ว กำลังค้นหาร้านค้า...");
+      fetch("/api/gbp/locations").then(() => refreshGbpStatus().then(syncRealGoogleReviews));
+    }
+  });
 })();
