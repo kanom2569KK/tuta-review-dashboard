@@ -1,0 +1,892 @@
+// TUTAตอบรีวิว — Dashboard Logic & Business-Safe Agent Engine
+(() => {
+  const STORAGE_KEY = "tuta_review_dashboard_v1";
+  const SETTINGS_KEY = "tuta_review_settings_v1";
+
+  const DEFAULT_SETTINGS = {
+    businessName: "ตลาดอุดมสุขกบินทร์บุรี",
+    politeWord: "ครับ",
+    defaultTone: "warm",
+    geminiApiKey: "",
+    theme: "ci-green", // ci-green (Color E-Ink CI) | eink-mono (B&W E-Ink)
+    fontScale: "large", // normal | large | xlarge
+    showPageBar: true,
+  };
+
+  const INITIAL_REVIEWS = [
+    {
+      id: "rev-1",
+      author: "BlueHunterX",
+      rating: 5,
+      photos: 2,
+      timeLabel: "19 ชั่วโมงที่ผ่านมา",
+      text: "",
+      status: "unanswered", // unanswered | pending_approval | replied
+      replyMode: null,
+      agentDraft: "",
+      finalReply: "",
+      repliedAt: "",
+    },
+    {
+      id: "rev-2",
+      author: "Suprawee Chuwong",
+      rating: 5,
+      photos: 0,
+      timeLabel: "เมื่อวานนี้",
+      text: "",
+      status: "replied",
+      replyMode: "manual",
+      agentDraft: "",
+      finalReply: "ขอบคุณสำหรับรีวิวนะครับ",
+      repliedAt: "เมื่อสักครู่",
+    },
+    {
+      id: "rev-3",
+      author: "นภาพร สุขใจ",
+      rating: 5,
+      photos: 3,
+      timeLabel: "2 วันที่ผ่านมา",
+      text: "ของกินเยอะมาก เดินเพลิน ราคาไม่แพง ชอบโซนอาหารเย็นมากๆ ค่ะ",
+      status: "unanswered",
+      replyMode: null,
+      agentDraft: "",
+      finalReply: "",
+      repliedAt: "",
+    },
+    {
+      id: "rev-4",
+      author: "กิตติพงษ์ ว.",
+      rating: 3,
+      photos: 0,
+      timeLabel: "3 วันที่ผ่านมา",
+      text: "ตลาดของเยอะดี แต่ช่วงเย็นวันเสาร์ที่จอดรถหายากไปหน่อยครับ",
+      status: "unanswered",
+      replyMode: null,
+      agentDraft: "",
+      finalReply: "",
+      repliedAt: "",
+    },
+    {
+      id: "rev-5",
+      author: "ธนกร พ.",
+      rating: 2,
+      photos: 1,
+      timeLabel: "4 วันที่ผ่านมา",
+      text: "ห้องน้ำช่วงค่ำอยากให้แม่บ้านเข้ามาดูแลทำความสะอาดถี่กว่านี้หน่อยครับ",
+      status: "unanswered",
+      replyMode: null,
+      agentDraft: "",
+      finalReply: "",
+      repliedAt: "",
+    },
+  ];
+
+  // คำต้องห้าม/คำเสี่ยงที่อาจทำให้เกิดผลเสียกับธุรกิจ
+  const FORBIDDEN_PATTERNS = [
+    { word: "ลูกค้าผิด", reason: "ห้ามกล่าวโทษลูกค้า" },
+    { word: "ไม่จริง", reason: "หลีกเลี่ยงการโต้เถียงหรือปฏิเสธลูกค้าตรงๆ" },
+    { word: "มั่ว", reason: "ใช้ถ้อยคำไม่สุภาพ" },
+    { word: "โง่", reason: "ใช้ถ้อยคำไม่สุภาพ" },
+    { word: "ฟ้อง", reason: "ห้ามข่มขู่ทางกฎหมายในพื้นที่สาธารณะ" },
+    { word: "คืนเงินให้", reason: "ห้ามสัญญาคืนเงิน/ชดเชยโดยยังไม่ตรวจสอบข้อเท็จจริง" },
+    { word: "ไปร้านอื่น", reason: "ห้ามไล่ลูกค้า" },
+    { word: "เรื่องของ", reason: "ถ้อยคำเชิงลบ/ประชดประชัน" },
+  ];
+
+  let settings = loadSettings();
+  let reviews = loadReviews();
+  let activeTab = "all";
+  let currentModalReviewId = null;
+  let currentModalTone = settings.defaultTone;
+  let openManualIds = new Set();
+
+  // DOM References
+  const reviewListEl = document.getElementById("reviewList");
+  const searchInput = document.getElementById("searchInput");
+  const starFilter = document.getElementById("starFilter");
+  const defaultModeSelect = document.getElementById("defaultModeSelect");
+  const pageTitleEl = document.getElementById("pageTitle");
+  const sidebarBusinessNameEl = document.getElementById("sidebarBusinessName");
+
+  const approvalDialog = document.getElementById("approvalDialog");
+  const approvalTextarea = document.getElementById("approvalTextarea");
+  const confirmSafeCheckbox = document.getElementById("confirmSafeCheckbox");
+  const btnApproveAndCopy = document.getElementById("btnApproveAndCopy");
+  const safetyWarningAlert = document.getElementById("safetyWarningAlert");
+  const safetyChecksList = document.getElementById("safetyChecksList");
+
+  const addReviewDialog = document.getElementById("addReviewDialog");
+  const settingsDialog = document.getElementById("settingsDialog");
+  const toastEl = document.getElementById("toast");
+
+  function loadSettings() {
+    try {
+      const raw = localStorage.getItem(SETTINGS_KEY);
+      return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : { ...DEFAULT_SETTINGS };
+    } catch {
+      return { ...DEFAULT_SETTINGS };
+    }
+  }
+
+  function saveSettings() {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    applyTheme();
+    sidebarBusinessNameEl.textContent = settings.businessName;
+  }
+
+  function loadReviews() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : structuredClone(INITIAL_REVIEWS);
+    } catch {
+      return structuredClone(INITIAL_REVIEWS);
+    }
+  }
+
+  function saveReviews() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(reviews));
+  }
+
+  function applyTheme() {
+    document.documentElement.setAttribute("data-theme", settings.theme || "ci-green");
+    document.documentElement.setAttribute("data-font-scale", settings.fontScale || "large");
+    const pageBar = document.getElementById("einkPageBar");
+    if (pageBar) {
+      pageBar.classList.toggle("hidden", settings.showPageBar === false);
+    }
+    const toggleBtn = document.getElementById("btnToggleTheme");
+    if (toggleBtn) {
+      toggleBtn.textContent =
+        settings.theme === "eink-mono"
+          ? "สลับเป็น Color E-Ink (CI เขียว-เหลือง)"
+          : "สลับเป็น E-Ink ขาว-ดำ (Mono)";
+    }
+  }
+
+  function showToast(message) {
+    toastEl.textContent = message;
+    toastEl.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => toastEl.classList.remove("show"), 3200);
+  }
+
+  function getRiskLevel(review) {
+    if (review.rating <= 2) {
+      return {
+        level: "high",
+        label: "ความเสี่ยงสูง (ต้องตรวจละเอียด)",
+        bannerClass: "pill-risk-high",
+        advice: "รีวิว 1–2 ดาว: เน้นขออภัยอย่างจริงใจ รับฟัง และไม่โต้เถียง",
+      };
+    }
+    if (review.rating === 3) {
+      return {
+        level: "med",
+        label: "ควรตรวจสอบ (3 ดาว)",
+        bannerClass: "pill-risk-med",
+        advice: "รีวิว 3 ดาว: ขอบคุณและน้อมรับข้อเสนอแนะไปปรับปรุง",
+      };
+    }
+    return {
+      level: "low",
+      label: "ปลอดภัย (รีวิวเชิงบวก)",
+      bannerClass: "pill-risk-low",
+      advice: "รีวิว 4–5 ดาว: ขอบคุณอย่างอบอุ่นและเชิญกลับมาใช้บริการอีก",
+    };
+  }
+
+  // Safety Guardrail Checker
+  function runSafetyCheck(text, review) {
+    const trimmed = (text || "").trim();
+    const violations = [];
+
+    for (const item of FORBIDDEN_PATTERNS) {
+      if (trimmed.includes(item.word)) {
+        violations.push(`พบคำเสี่ยง "${item.word}" — ${item.reason}`);
+      }
+    }
+
+    const checks = [
+      {
+        ok: trimmed.length >= 10,
+        label: "ความยาวข้อความเหมาะสม (อย่างน้อย 10 ตัวอักษร)",
+      },
+      {
+        ok: violations.length === 0,
+        label: "ไม่พบคำโต้เถียง คำไม่สุภาพ หรือคำสัญญาที่เสี่ยงต่อธุรกิจ",
+      },
+      {
+        ok: review.rating > 3 || /ขออภัย|ขอโทษ|ปรับปรุง|น้อมรับ|แก้ไข/.test(trimmed),
+        label:
+          review.rating <= 3
+            ? "มีถ้อยคำขออภัย/รับฟังสำหรับรีวิว 1–3 ดาว"
+            : "ใช้โทนสุภาพเป็นมิตรสำหรับรีวิวเชิงบวก",
+      },
+    ];
+
+    return {
+      isSafe: violations.length === 0 && trimmed.length >= 10,
+      violations,
+      checks,
+    };
+  }
+
+  // Smart Local Business-Safe Agent (ทำงานได้ทันทีแม้ไม่ใส่ API Key)
+  function generateLocalAgentReply(review, tone = settings.defaultTone) {
+    const name = review.author ? `คุณ ${review.author}` : "คุณลูกค้า";
+    const biz = settings.businessName;
+    const end = settings.politeWord;
+    const text = (review.text || "").toLowerCase();
+    const hasPhotos = (review.photos || 0) > 0;
+
+    // Detect topic keywords
+    const mentionsParking = /จอดรถ|ที่จอด|รถติด|การจราจร/.test(text);
+    const mentionsClean = /สะอาด|ห้องน้ำ|ขยะ|เหม็น|แม่บ้าน/.test(text);
+    const mentionsFood = /ของกิน|อร่อย|อาหาร|ราคา|ชิม/.test(text);
+    const mentionsService = /บริการ|แม่ค้า|พ่อค้า|พนักงาน|พูดจา/.test(text);
+
+    // 1-2 Stars (High Risk — Always empathetic, apologetic, non-defensive)
+    if (review.rating <= 2) {
+      let specific = `ทาง${biz}ต้องขออภัยเป็นอย่างสูงหาก${name}ไม่ได้รับความสะดวกในการมาใช้บริการครั้งนี้${end}`;
+      if (mentionsClean) {
+        specific = `ขออภัย${name}เป็นอย่างสูง${end}สำหรับความไม่สะดวกเรื่องความสะอาด/ห้องน้ำ ทาง${biz}จะรีบแจ้งทีมดูแลพื้นที่ให้เพิ่มรอบการตรวจและทำความสะอาดทันที${end}`;
+      } else if (mentionsParking) {
+        specific = `ต้องขออภัย${name}ในความไม่สะดวกเรื่องที่จอดรถด้วยนะ${end} ทางทีมงานจะนำข้อเสนอแนะนี้ไปปรับปรุงการจัดระเบียบพื้นที่จอดรถให้สะดวกยิ่งขึ้น${end}`;
+      } else if (mentionsService) {
+        specific = `ต้องขออภัย${name}สำหรับประสบการณ์ด้านการบริการที่ไม่น่าประทับใจในครั้งนี้${end} ทางตลาดจะนำเรื่องนี้ไปประสานงานและตักเตือนร้านค้าที่เกี่ยวข้องเพื่อปรับปรุงทันที${end}`;
+      }
+
+      if (tone === "short") {
+        return `${specific} ขอบคุณที่แจ้งให้เราทราบเพื่อนำไปปรับปรุง${end}`;
+      }
+      if (tone === "formal") {
+        return `เรียน ${name}\n\n${specific} ทางเราไม่ได้นิ่งนอนใจและขอน้อมรับทุกความคิดเห็นเพื่อนำไปแก้ไขให้ดียิ่งขึ้น หากมีรายละเอียดเพิ่มเติมสามารถแจ้งให้ทางทีมงานทราบได้เสมอ${end}\n\nขอขอบพระคุณ${end}\nทีมงาน${biz}`;
+      }
+      return `${specific} ขอบคุณที่สละเวลาแจ้งให้ทางเราทราบนะ${end} ทางทีมงานจะนำไปแก้ไขให้ดียิ่งขึ้น หวังว่าจะได้มีโอกาสต้อนรับ${name}อีกครั้งนะ${end} 🙏`;
+    }
+
+    // 3 Stars (Neutral / Constructive)
+    if (review.rating === 3) {
+      let mid = "ทางตลาดยินดีรับฟังทุกความคิดเห็นเพื่อนำไปพัฒนาให้ดียิ่งขึ้น";
+      if (mentionsParking) {
+        mid = "สำหรับข้อเสนอแนะเรื่องที่จอดรถ ทางทีมงานขอน้อมรับไปวางแผนจัดสรรพื้นที่และการจราจรให้สะดวกยิ่งขึ้น";
+      } else if (mentionsClean) {
+        mid = "สำหรับข้อเสนอแนะเรื่องความสะอาด ทางทีมงานจะกำชับเจ้าหน้าที่ให้ดูแลพื้นที่อย่างใกล้ชิดมากขึ้น";
+      }
+      if (tone === "short") {
+        return `ขอบคุณ${name}สำหรับรีวิวนะ${end} ${mid}${end} 🙏`;
+      }
+      if (tone === "formal") {
+        return `เรียน ${name}\n\nขอบพระคุณที่แวะมาใช้บริการที่${biz}และร่วมแสดงความคิดเห็น${end} ${mid}${end} หวังเป็นอย่างยิ่งว่าจะได้มีโอกาสต้อนรับอีกครั้ง${end}`;
+      }
+      return `ขอบคุณ${name}ที่แวะมา${biz}และสละเวลารีวิวนะ${end} 🙏 ${mid}${end} โอกาสหน้าแวะมาเดินเล่นกันใหม่นะ${end}`;
+    }
+
+    // 4-5 Stars (Positive)
+    const photoPhrase = hasPhotos ? "และรูปภาพสวยๆ " : "";
+    let foodPhrase = mentionsFood ? " ดีใจที่ถูกใจของอร่อยในตลาดนะ" + end : "";
+
+    if (tone === "short") {
+      return `ขอบคุณ${name}สำหรับคะแนน ${review.rating} ดาว${photoPhrase}นะ${end}${foodPhrase} โอกาสหน้าแวะมา${biz}อีกนะ${end} 🙏`;
+    }
+    if (tone === "formal") {
+      return `เรียน ${name}\n\nขอบพระคุณเป็นอย่างยิ่งสำหรับคะแนน ${review.rating} ดาว${photoPhrase}และกำลังใจที่มอบให้${biz}${end}${foodPhrase} ทางเราจะรักษามาตรฐานและพัฒนาบริการให้ดียิ่งขึ้นต่อไป${end}`;
+    }
+    return `ขอบคุณ${name} มากๆ นะ${end}สำหรับคะแนน ${review.rating} ดาว${photoPhrase}🙏${foodPhrase} ดีใจที่แวะมาเดินเที่ยว${biz} โอกาสหน้าแวะมาช้อป มาชิมของอร่อยกันอีกนะ${end} ยินดีต้อนรับเสมอ${end} 😊`;
+  }
+
+  // Optional Gemini AI Draft (Falls back safely to Local Agent)
+  async function generateAgentDraft(review, tone = settings.defaultTone) {
+    if (!settings.geminiApiKey || !settings.geminiApiKey.trim()) {
+      return generateLocalAgentReply(review, tone);
+    }
+
+    const toneDesc =
+      tone === "short"
+        ? "กระชับ อ่านง่าย 1-2 ประโยค"
+        : tone === "formal"
+        ? "สุภาพเป็นทางการ"
+        : "อบอุ่น เป็นกันเอง สุภาพ";
+
+    const prompt = `คุณคือผู้ช่วยตอบรีวิวของ "${settings.businessName}"
+กฎความปลอดภัยสูงสุด:
+- ห้ามโต้เถียง ห้ามกล่าวโทษลูกค้า ห้ามใช้ถ้อยคำประชดหรือรุนแรง
+- ห้ามสัญญาคืนเงินหรือชดเชยโดยพลการ
+- ลงท้ายด้วยคำว่า "${settings.politeWord}"
+- ใช้โทน: ${toneDesc}
+- ตอบเป็นข้อความพร้อมส่งเท่านั้น ไม่ต้องอธิบายเพิ่มเติม
+
+ข้อมูลรีวิว:
+- ชื่อลูกค้า: ${review.author}
+- คะแนน: ${review.rating} ดาว
+- จำนวนรูปภาพที่แนบ: ${review.photos || 0} รูป
+- ข้อความรีวิว: ${review.text || "(ไม่มีข้อความ ให้เฉพาะดาว)"}`;
+
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(
+          settings.geminiApiKey.trim()
+        )}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+          }),
+        }
+      );
+      if (!res.ok) throw new Error("Gemini API error");
+      const data = await res.json();
+      const aiText = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+      return aiText || generateLocalAgentReply(review, tone);
+    } catch {
+      showToast("เชื่อมต่อ Gemini ไม่สำเร็จ — ใช้ Smart Agent ในเครื่องร่างแทนให้แล้ว");
+      return generateLocalAgentReply(review, tone);
+    }
+  }
+
+  // Render Dashboard
+  function render() {
+    updateCountsAndStats();
+
+    const query = searchInput.value.trim().toLowerCase();
+    const starVal = starFilter.value;
+
+    const filtered = reviews.filter((r) => {
+      if (activeTab !== "all" && r.status !== activeTab) return false;
+      if (starVal !== "all" && String(r.rating) !== starVal) return false;
+      if (query) {
+        const hay = `${r.author} ${r.text} ${r.agentDraft} ${r.finalReply}`.toLowerCase();
+        if (!hay.includes(query)) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      reviewListEl.innerHTML = `
+        <div class="empty-state">
+          <p style="font-size:16px;font-weight:600;margin-bottom:6px;">ไม่พบรีวิวในหมวดนี้</p>
+          <p style="font-size:13.5px;">ลองเปลี่ยนตัวกรอง หรือกดปุ่ม "+ เพิ่มรีวิวใหม่" เพื่อนำรีวิวเข้ามาจัดการ</p>
+        </div>
+      `;
+      return;
+    }
+
+    reviewListEl.innerHTML = filtered.map(renderReviewCard).join("");
+  }
+
+  function renderReviewCard(r) {
+    const risk = getRiskLevel(r);
+    const stars = "★".repeat(r.rating) + "☆".repeat(5 - r.rating);
+    const statusPill =
+      r.status === "replied"
+        ? `<span class="status-pill pill-replied">ตอบแล้ว (${r.replyMode === "agent" ? "Agent + อนุมัติ" : "ตอบเอง"})</span>`
+        : r.status === "pending_approval"
+        ? `<span class="status-pill pill-pending">Agent ร่างแล้ว — รอกดตกลง</span>`
+        : `<span class="status-pill pill-unanswered">ยังไม่ได้ตอบ</span>`;
+
+    const cardExtraClass =
+      r.status === "pending_approval"
+        ? "pending-card"
+        : r.rating <= 2 && r.status !== "replied"
+        ? "high-risk-card"
+        : "";
+
+    const initial = (r.author || "?").charAt(0).toUpperCase();
+    const photoBadge = r.photos > 0 ? ` • ${r.photos} ภาพ` : "";
+    const bodyHtml = r.text
+      ? `<p class="review-body">${escapeHtml(r.text)}</p>`
+      : `<p class="review-body empty-body">(ลูกค้าให้คะแนน ${r.rating} ดาว โดยไม่ได้พิมพ์ข้อความ)</p>`;
+
+    let replySection = "";
+    if (r.status === "pending_approval" && r.agentDraft) {
+      replySection = `
+        <div class="reply-box draft-box">
+          <div class="reply-box-label">
+            <span>ร่างคำตอบจาก Agent (ยังไม่ถูกส่ง — รอคุณตรวจสอบ)</span>
+          </div>
+          <div class="reply-box-text">${escapeHtml(r.agentDraft)}</div>
+        </div>
+      `;
+    } else if (r.status === "replied" && r.finalReply) {
+      replySection = `
+        <div class="reply-box">
+          <div class="reply-box-label">
+            <span>คำตอบของ ${escapeHtml(settings.businessName)}</span>
+            <span>${escapeHtml(r.repliedAt || "ตอบแล้ว")}</span>
+          </div>
+          <div class="reply-box-text">${escapeHtml(r.finalReply)}</div>
+        </div>
+      `;
+    }
+
+    const isManualOpen = openManualIds.has(r.id);
+    const manualEditorHtml = isManualOpen
+      ? `
+        <div class="manual-editor">
+          <div class="template-chips">
+            <button type="button" class="chip" data-action="insert-tpl" data-id="${r.id}" data-tpl="5star">ขอบคุณ 5 ดาว</button>
+            <button type="button" class="chip" data-action="insert-tpl" data-id="${r.id}" data-tpl="food">ชมของอร่อย</button>
+            <button type="button" class="chip" data-action="insert-tpl" data-id="${r.id}" data-tpl="apology">ขออภัยและรับฟัง</button>
+          </div>
+          <textarea id="manual-input-${r.id}" rows="3" placeholder="พิมพ์คำตอบด้วยตัวเองที่นี่...">${escapeHtml(
+            r.finalReply || r.agentDraft || ""
+          )}</textarea>
+          <div class="card-actions">
+            <button type="button" class="btn btn-success" data-action="submit-manual" data-id="${r.id}">
+              บันทึกและคัดลอกคำตอบ (ตอบเอง)
+            </button>
+            <button type="button" class="btn btn-ghost" data-action="close-manual" data-id="${r.id}">ยกเลิก</button>
+          </div>
+        </div>
+      `
+      : "";
+
+    let actionButtons = "";
+    if (r.status === "unanswered") {
+      actionButtons = `
+        <button type="button" class="btn btn-agent" data-action="agent-draft" data-id="${r.id}">
+          ให้ Agent ร่างคำตอบ (ดูก่อนตกลง)
+        </button>
+        <button type="button" class="btn btn-secondary" data-action="open-manual" data-id="${r.id}">
+          ตอบเอง
+        </button>
+      `;
+    } else if (r.status === "pending_approval") {
+      actionButtons = `
+        <button type="button" class="btn btn-success" data-action="open-approval" data-id="${r.id}">
+          ตรวจสอบ / แก้ไข และกดตกลง
+        </button>
+        <button type="button" class="btn btn-secondary" data-action="open-manual" data-id="${r.id}">
+          เปลี่ยนเป็นตอบเอง
+        </button>
+      `;
+    } else {
+      actionButtons = `
+        <button type="button" class="btn btn-secondary" data-action="copy-reply" data-id="${r.id}">
+          คัดลอกคำตอบ
+        </button>
+        <button type="button" class="btn btn-ghost" data-action="open-manual" data-id="${r.id}">
+          แก้ไขคำตอบ
+        </button>
+      `;
+    }
+
+    return `
+      <article class="review-card ${cardExtraClass}" data-review-id="${r.id}">
+        <div class="review-header">
+          <div class="reviewer-info">
+            <div class="avatar">${escapeHtml(initial)}</div>
+            <div>
+              <div class="reviewer-name">${escapeHtml(r.author)}</div>
+              <div class="reviewer-meta">${escapeHtml(r.timeLabel)}${photoBadge}</div>
+            </div>
+          </div>
+          <div class="card-badges">
+            <span class="status-pill ${risk.bannerClass}">${risk.label}</span>
+            ${statusPill}
+          </div>
+        </div>
+        <div class="review-stars" aria-label="${r.rating} จาก 5 ดาว">${stars}</div>
+        ${bodyHtml}
+        ${replySection}
+        <div class="card-actions">${actionButtons}</div>
+        ${manualEditorHtml}
+      </article>
+    `;
+  }
+
+  function updateCountsAndStats() {
+    const total = reviews.length;
+    const unanswered = reviews.filter((r) => r.status === "unanswered").length;
+    const pending = reviews.filter((r) => r.status === "pending_approval").length;
+    const replied = reviews.filter((r) => r.status === "replied").length;
+    const highRisk = reviews.filter((r) => r.rating <= 3 && r.status !== "replied").length;
+    const avg = total ? (reviews.reduce((sum, r) => sum + r.rating, 0) / total).toFixed(1) : "0.0";
+
+    document.getElementById("countAll").textContent = total;
+    document.getElementById("countUnanswered").textContent = unanswered;
+    document.getElementById("countPending").textContent = pending;
+    document.getElementById("countReplied").textContent = replied;
+
+    document.getElementById("statAvgRating").textContent = avg;
+    document.getElementById("statTotalReviews").textContent = `จาก ${total} รีวิวในแดชบอร์ด`;
+    document.getElementById("statUnanswered").textContent = unanswered;
+    document.getElementById("statPending").textContent = pending;
+    document.getElementById("statHighRisk").textContent = highRisk;
+  }
+
+  // Open Approval Modal (Mandatory Preview before Confirm)
+  function openApprovalModal(reviewId) {
+    const review = reviews.find((r) => r.id === reviewId);
+    if (!review) return;
+
+    currentModalReviewId = reviewId;
+    currentModalTone = settings.defaultTone;
+    const risk = getRiskLevel(review);
+
+    document.getElementById("modalAvatar").textContent = (review.author || "?").charAt(0).toUpperCase();
+    document.getElementById("modalAuthor").textContent = review.author;
+    document.getElementById("modalMeta").textContent = `${review.rating} ดาว • ${review.timeLabel}${
+      review.photos > 0 ? ` • ${review.photos} ภาพ` : ""
+    }`;
+    document.getElementById("modalStars").textContent =
+      "★".repeat(review.rating) + "☆".repeat(5 - review.rating);
+    document.getElementById("modalReviewText").textContent =
+      review.text || `(ลูกค้าให้ ${review.rating} ดาว โดยไม่ได้พิมพ์ข้อความ)`;
+
+    const banner = document.getElementById("modalRiskBanner");
+    banner.className = `risk-banner ${risk.bannerClass}`;
+    banner.textContent = risk.advice;
+
+    approvalTextarea.value = review.agentDraft || generateLocalAgentReply(review, currentModalTone);
+    confirmSafeCheckbox.checked = false;
+
+    updateToneButtons();
+    validateApprovalModal();
+    approvalDialog.showModal();
+  }
+
+  function updateToneButtons() {
+    document.querySelectorAll(".pill-btn").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.tone === currentModalTone);
+    });
+  }
+
+  function validateApprovalModal() {
+    const review = reviews.find((r) => r.id === currentModalReviewId);
+    if (!review) return;
+
+    const text = approvalTextarea.value;
+    document.getElementById("charCount").textContent = `${text.trim().length} ตัวอักษร`;
+
+    const result = runSafetyCheck(text, review);
+    safetyChecksList.innerHTML = result.checks
+      .map((c) => `<li>[${c.ok ? "ผ่าน" : "เตือน"}] ${escapeHtml(c.label)}</li>`)
+      .join("");
+
+    if (result.violations.length > 0) {
+      safetyWarningAlert.classList.remove("hidden");
+      safetyWarningAlert.textContent = `ตรวจพบความเสี่ยงต่อธุรกิจ: ${result.violations.join(" | ")}`;
+    } else {
+      safetyWarningAlert.classList.add("hidden");
+      safetyWarningAlert.textContent = "";
+    }
+
+    btnApproveAndCopy.disabled = !(result.isSafe && confirmSafeCheckbox.checked);
+  }
+
+  async function copyToClipboard(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  // Event Listeners
+  document.querySelectorAll(".nav-item").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".nav-item").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeTab = btn.dataset.tab;
+      const titles = {
+        all: "รีวิวทั้งหมด",
+        unanswered: "รีวิวที่ยังไม่ได้ตอบ",
+        pending_approval: "Agent ร่างแล้ว — รอคุณกดตกลง",
+        replied: "รีวิวที่ตอบแล้ว",
+      };
+      pageTitleEl.textContent = titles[activeTab] || "รีวิวทั้งหมด";
+      render();
+    });
+  });
+
+  searchInput.addEventListener("input", render);
+  starFilter.addEventListener("change", render);
+
+  // Review Card Actions (Event Delegation)
+  reviewListEl.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-action]");
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const id = btn.dataset.id;
+    const review = reviews.find((r) => r.id === id);
+    if (!review) return;
+
+    if (action === "agent-draft") {
+      btn.disabled = true;
+      btn.textContent = "Agent กำลังร่างคำตอบ...";
+      const draft = await generateAgentDraft(review, settings.defaultTone);
+      review.agentDraft = draft;
+      review.status = "pending_approval";
+      saveReviews();
+      render();
+      openApprovalModal(id);
+    } else if (action === "open-approval") {
+      openApprovalModal(id);
+    } else if (action === "open-manual") {
+      openManualIds.add(id);
+      render();
+    } else if (action === "close-manual") {
+      openManualIds.delete(id);
+      render();
+    } else if (action === "insert-tpl") {
+      const textarea = document.getElementById(`manual-input-${id}`);
+      if (!textarea) return;
+      const end = settings.politeWord;
+      const biz = settings.businessName;
+      const templates = {
+        "5star": `ขอบคุณคุณ ${review.author} สำหรับคะแนน 5 ดาวนะ${end} 🙏 ดีใจที่แวะมาเดินเที่ยว${biz} โอกาสหน้าแวะมาอุดหนุนกันอีกนะ${end}`,
+        food: `ขอบคุณมากๆ นะ${end} ดีใจที่คุณ ${review.author} ถูกใจของอร่อยที่${biz} โอกาสหน้าแวะมาลองร้านอื่นเพิ่มอีกนะ${end} 😊`,
+        apology: `ทาง${biz}ต้องขออภัยคุณ ${review.author} เป็นอย่างสูงสำหรับความไม่สะดวกในครั้งนี้นะ${end} ทางทีมงานขอน้อมรับคำแนะนำไปปรับปรุงแก้ไขให้ดียิ่งขึ้น${end}`,
+      };
+      textarea.value = templates[btn.dataset.tpl] || "";
+      textarea.focus();
+    } else if (action === "submit-manual") {
+      const textarea = document.getElementById(`manual-input-${id}`);
+      const replyText = (textarea?.value || "").trim();
+      const check = runSafetyCheck(replyText, review);
+      if (check.violations.length > 0) {
+        showToast(check.violations[0]);
+        return;
+      }
+      if (replyText.length < 5) {
+        showToast("กรุณาพิมพ์คำตอบก่อนบันทึก");
+        return;
+      }
+      review.finalReply = replyText;
+      review.status = "replied";
+      review.replyMode = "manual";
+      review.repliedAt = "เมื่อสักครู่";
+      openManualIds.delete(id);
+      saveReviews();
+      render();
+      const copied = await copyToClipboard(replyText);
+      showToast(copied ? "บันทึกและคัดลอกคำตอบแล้ว พร้อมวางใน Google" : "บันทึกคำตอบเรียบร้อยแล้ว");
+    } else if (action === "copy-reply") {
+      const copied = await copyToClipboard(review.finalReply);
+      showToast(copied ? "คัดลอกคำตอบลงคลิปบอร์ดแล้ว" : "ไม่สามารถคัดลอกอัตโนมัติได้");
+    }
+  });
+
+  // Batch Agent Draft All Unanswered
+  document.getElementById("btnAgentDraftAll").addEventListener("click", async () => {
+    const targets = reviews.filter((r) => r.status === "unanswered");
+    if (targets.length === 0) {
+      showToast("ไม่มีรีวิวค้างที่ยังไม่ได้ตอบแล้วครับ");
+      return;
+    }
+    for (const r of targets) {
+      r.agentDraft = await generateAgentDraft(r, settings.defaultTone);
+      r.status = "pending_approval";
+    }
+    saveReviews();
+    // Switch to pending approval tab so user reviews them
+    document.querySelector('[data-tab="pending_approval"]').click();
+    showToast(`Agent ร่างคำตอบให้แล้ว ${targets.length} รายการ — กรุณาตรวจสอบก่อนกดตกลง`);
+  });
+
+  // Approval Modal Events
+  approvalTextarea.addEventListener("input", validateApprovalModal);
+  confirmSafeCheckbox.addEventListener("change", validateApprovalModal);
+
+  document.querySelectorAll(".pill-btn").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const review = reviews.find((r) => r.id === currentModalReviewId);
+      if (!review) return;
+      currentModalTone = btn.dataset.tone;
+      updateToneButtons();
+      approvalTextarea.value = await generateAgentDraft(review, currentModalTone);
+      validateApprovalModal();
+    });
+  });
+
+  document.getElementById("btnRegenerateAgent").addEventListener("click", async () => {
+    const review = reviews.find((r) => r.id === currentModalReviewId);
+    if (!review) return;
+    approvalTextarea.value = await generateAgentDraft(review, currentModalTone);
+    validateApprovalModal();
+    showToast("Agent ร่างคำตอบใหม่ให้แล้ว");
+  });
+
+  document.getElementById("btnSaveDraftOnly").addEventListener("click", () => {
+    const review = reviews.find((r) => r.id === currentModalReviewId);
+    if (!review) return;
+    review.agentDraft = approvalTextarea.value.trim();
+    review.status = "pending_approval";
+    saveReviews();
+    approvalDialog.close();
+    render();
+    showToast("บันทึกฉบับร่างไว้ในหมวดรออนุมัติแล้ว");
+  });
+
+  btnApproveAndCopy.addEventListener("click", async () => {
+    const review = reviews.find((r) => r.id === currentModalReviewId);
+    if (!review) return;
+    const finalText = approvalTextarea.value.trim();
+    review.finalReply = finalText;
+    review.agentDraft = finalText;
+    review.status = "replied";
+    review.replyMode = "agent";
+    review.repliedAt = "อนุมัติเมื่อสักครู่";
+    saveReviews();
+    approvalDialog.close();
+    render();
+    const copied = await copyToClipboard(finalText);
+    showToast(
+      copied
+        ? "อนุมัติและคัดลอกคำตอบแล้ว นำไปวางใน Google Business Profile ได้เลย"
+        : "อนุมัติคำตอบเรียบร้อยแล้ว"
+    );
+  });
+
+  // Add Review Modal
+  document.getElementById("btnAddReview").addEventListener("click", () => {
+    document.getElementById("addReviewForm").reset();
+    addReviewDialog.showModal();
+  });
+
+  document.getElementById("addReviewForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const author = document.getElementById("newAuthor").value.trim();
+    const rating = Number(document.getElementById("newRating").value);
+    const photos = Number(document.getElementById("newPhotoCount").value) || 0;
+    const text = document.getElementById("newText").value.trim();
+    const autoDraft = document.getElementById("newAutoDraft").checked;
+
+    const newReview = {
+      id: "rev-" + Date.now(),
+      author,
+      rating,
+      photos,
+      timeLabel: "เมื่อสักครู่",
+      text,
+      status: "unanswered",
+      replyMode: null,
+      agentDraft: "",
+      finalReply: "",
+      repliedAt: "",
+    };
+
+    if (autoDraft) {
+      newReview.agentDraft = await generateAgentDraft(newReview, settings.defaultTone);
+      newReview.status = "pending_approval";
+    }
+
+    reviews.unshift(newReview);
+    saveReviews();
+    addReviewDialog.close();
+    render();
+    showToast(
+      autoDraft
+        ? "เพิ่มรีวิวแล้ว และ Agent ร่างคำตอบรอให้คุณตรวจสอบแล้ว"
+        : "เพิ่มรีวิวใหม่เข้าระบบแล้ว"
+    );
+  });
+
+  // Settings Modal
+  document.getElementById("btnOpenSettings").addEventListener("click", () => {
+    document.getElementById("setBusinessName").value = settings.businessName;
+    document.getElementById("setPoliteWord").value = settings.politeWord;
+    document.getElementById("setDefaultTone").value = settings.defaultTone;
+    document.getElementById("setGeminiKey").value = settings.geminiApiKey || "";
+    document.getElementById("setEinkMode").value = settings.theme || "ci-green";
+    document.getElementById("setFontScale").value = settings.fontScale || "large";
+    document.getElementById("setShowPageBar").checked = settings.showPageBar !== false;
+    settingsDialog.showModal();
+  });
+
+  document.getElementById("settingsForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    settings.businessName = document.getElementById("setBusinessName").value.trim() || DEFAULT_SETTINGS.businessName;
+    settings.politeWord = document.getElementById("setPoliteWord").value;
+    settings.defaultTone = document.getElementById("setDefaultTone").value;
+    settings.geminiApiKey = document.getElementById("setGeminiKey").value.trim();
+    settings.theme = document.getElementById("setEinkMode").value;
+    settings.fontScale = document.getElementById("setFontScale").value;
+    settings.showPageBar = document.getElementById("setShowPageBar").checked;
+    saveSettings();
+    settingsDialog.close();
+    render();
+    showToast("บันทึกการตั้งค่า E-Ink & Agent เรียบร้อยแล้ว");
+  });
+
+  document.getElementById("btnExportJson").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify({ settings, reviews }, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `TUTA-reviews-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("ดาวน์โหลดไฟล์สำรองข้อมูลแล้ว");
+  });
+
+  document.getElementById("btnResetDemo").addEventListener("click", () => {
+    if (!confirm("ต้องการรีเซ็ตข้อมูลรีวิวกลับเป็นค่าเริ่มต้นตัวอย่างหรือไม่?")) return;
+    reviews = structuredClone(INITIAL_REVIEWS);
+    saveReviews();
+    settingsDialog.close();
+    render();
+    showToast("รีเซ็ตข้อมูลตัวอย่างแล้ว");
+  });
+
+  document.getElementById("btnToggleTheme").addEventListener("click", () => {
+    settings.theme = settings.theme === "eink-mono" ? "ci-green" : "eink-mono";
+    saveSettings();
+    showToast(
+      settings.theme === "eink-mono"
+        ? "เปิดโหมด E-Ink ขาว-ดำ คอนทราสต์สูง"
+        : "เปิดโหมด Color E-Ink (CI เขียวเข้ม-เหลืองเข้ม)"
+    );
+  });
+
+  // E-Ink Page-Turn Controls (instant jump, no smooth scroll animation to avoid ghosting)
+  document.getElementById("btnPageDown")?.addEventListener("click", () => {
+    window.scrollBy({ top: Math.round(window.innerHeight * 0.78), behavior: "instant" });
+  });
+  document.getElementById("btnPageUp")?.addEventListener("click", () => {
+    window.scrollBy({ top: -Math.round(window.innerHeight * 0.78), behavior: "instant" });
+  });
+  document.getElementById("btnPageTop")?.addEventListener("click", () => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  });
+
+  // Close Dialog Buttons & Backdrop Click
+  document.querySelectorAll("[data-close-dialog]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const dlg = document.getElementById(btn.dataset.closeDialog);
+      if (dlg) dlg.close();
+    });
+  });
+
+  [approvalDialog, addReviewDialog, settingsDialog].forEach((dlg) => {
+    dlg.addEventListener("click", (e) => {
+      if (e.target === dlg) dlg.close();
+    });
+  });
+
+  // Init
+  applyTheme();
+  sidebarBusinessNameEl.textContent = settings.businessName;
+  defaultModeSelect.addEventListener("change", () => {
+    showToast(
+      defaultModeSelect.value === "agent"
+        ? "ตั้งค่าโหมดแนะนำ: ให้ Agent ช่วยร่างก่อนอนุมัติ"
+        : "ตั้งค่าโหมดตอบเองเป็นหลัก"
+    );
+  });
+  render();
+})();
