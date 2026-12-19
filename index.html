@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="ci-green">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=2.0" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#08241b" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <title>TUTAตอบรีวิว — E-Ink Reader (Android) Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="desktop-stage">
+    <div class="window-frame app-window">
+      <!-- Retro Window Titlebar (CI Reference) -->
+      <div class="window-titlebar">
+        <div class="window-dots" aria-hidden="true">
+          <span class="win-dot"></span>
+          <span class="win-dot win-dot-heart">♡</span>
+        </div>
+        <div class="window-title-text">TUTAตอบรีวิว — E-Ink Reader (Android) • CI เขียว-เหลือง</div>
+        <div class="window-controls" aria-hidden="true">
+          <span>—</span><span>□</span><span>✕</span>
+        </div>
+      </div>
+
+      <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" aria-label="เมนูหลัก">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">T</div>
+        <div class="brand-text">
+          <h1>TUTAตอบรีวิว</h1>
+          <span id="sidebarBusinessName">ตลาดอุดมสุขกบินทร์บุรี</span>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item active" data-tab="all" type="button">
+          <span>รีวิวทั้งหมด</span>
+          <span class="badge" id="countAll">0</span>
+        </button>
+        <button class="nav-item" data-tab="unanswered" type="button">
+          <span>ยังไม่ได้ตอบ</span>
+          <span class="badge badge-warn" id="countUnanswered">0</span>
+        </button>
+        <button class="nav-item" data-tab="pending_approval" type="button">
+          <span>Agent ร่างแล้ว (รออนุมัติ)</span>
+          <span class="badge badge-accent" id="countPending">0</span>
+        </button>
+        <button class="nav-item" data-tab="replied" type="button">
+          <span>ตอบแล้ว</span>
+          <span class="badge badge-success" id="countReplied">0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-card safety-card">
+        <div class="mini-winbar">
+          <span>SAFETY LOCK</span>
+          <span>ON</span>
+        </div>
+        <div class="safety-card-body">
+          <div class="safety-title">
+            <span>โหมดความปลอดภัยธุรกิจ</span>
+          </div>
+          <p class="safety-desc">
+            ระบบล็อกการส่งอัตโนมัติไว้ 100% ทุกคำตอบจาก Agent จะต้องแสดงให้คุณตรวจสอบและกด <strong>"ตกลง"</strong> ก่อนเสมอ
+          </p>
+        </div>
+      </div>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-secondary btn-full" id="btnOpenSettings" type="button">
+          ตั้งค่า E-Ink &amp; Agent
+        </button>
+        <button class="btn btn-ghost btn-full" id="btnToggleTheme" type="button">
+          สลับจอ Color E-Ink / ขาว-ดำ
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <h2 id="pageTitle">รีวิวทั้งหมด</h2>
+          <p class="subtitle">เลือกได้ทั้ง <strong>ตอบเอง</strong> หรือให้ <strong>Agent ช่วยร่าง</strong> แล้วตรวจสอบก่อนกดตกลง</p>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-agent" id="btnAgentDraftAll" type="button">
+            ให้ Agent ร่างรีวิวที่ยังไม่ได้ตอบทั้งหมด
+          </button>
+          <button class="btn btn-primary" id="btnAddReview" type="button">
+            + เพิ่มรีวิวใหม่
+          </button>
+        </div>
+      </header>
+
+      <!-- KPI Summary -->
+      <section class="stats-grid" aria-label="สรุปภาพรวมรีวิว">
+        <article class="stat-card">
+          <span class="stat-label">คะแนนเฉลี่ยร้าน</span>
+          <div class="stat-value-row">
+            <span class="stat-value" id="statAvgRating">4.2</span>
+            <span class="stat-stars">★</span>
+          </div>
+          <span class="stat-sub" id="statTotalReviews">จากรีวิวทั้งหมดในระบบ</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">ยังไม่ได้ตอบ</span>
+          <div class="stat-value-row">
+            <span class="stat-value text-warn" id="statUnanswered">0</span>
+          </div>
+          <span class="stat-sub">รอตอบเอง หรือให้ Agent ร่าง</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">รอคุณกด "ตกลง"</span>
+          <div class="stat-value-row">
+            <span class="stat-value text-accent" id="statPending">0</span>
+          </div>
+          <span class="stat-sub">Agent ร่างเสร็จแล้ว รอตรวจ</span>
+        </article>
+        <article class="stat-card">
+          <span class="stat-label">รีวิวความเสี่ยงสูง (1–3 ดาว)</span>
+          <div class="stat-value-row">
+            <span class="stat-value text-danger" id="statHighRisk">0</span>
+          </div>
+          <span class="stat-sub">ต้องตรวจสอบคำตอบอย่างละเอียด</span>
+        </article>
+      </section>
+
+      <!-- Filter & Mode Bar -->
+      <section class="toolbar" aria-label="ตัวกรองและค้นหา">
+        <div class="search-box">
+          <input
+            type="search"
+            id="searchInput"
+            placeholder="ค้นหาชื่อลูกค้า หรือข้อความในรีวิว..."
+            aria-label="ค้นหารีวิว"
+          />
+        </div>
+        <div class="filter-group">
+          <select id="starFilter" aria-label="กรองตามคะแนนดาว">
+            <option value="all">ทุกคะแนนดาว</option>
+            <option value="5">5 ดาว</option>
+            <option value="4">4 ดาว</option>
+            <option value="3">3 ดาว</option>
+            <option value="2">2 ดาว</option>
+            <option value="1">1 ดาว</option>
+          </select>
+          <select id="defaultModeSelect" aria-label="โหมดการตอบเริ่มต้น">
+            <option value="agent">โหมดแนะนำ: ให้ Agent ช่วยร่างก่อน</option>
+            <option value="manual">โหมดตอบเองเป็นหลัก</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- Review List -->
+      <section class="review-list" id="reviewList" aria-live="polite">
+        <!-- Rendered by app.js -->
+      </section>
+    </main>
+      </div><!-- /.app-shell -->
+    </div><!-- /.app-window -->
+  </div><!-- /.desktop-stage -->
+
+  <!-- Modal: Agent Preview & Approval (บังคับตรวจสอบก่อนกดตกลง) -->
+  <dialog id="approvalDialog" class="modal modal-lg" aria-labelledby="approvalModalTitle">
+    <div class="modal-header">
+      <div>
+        <span class="modal-kicker" id="approvalModeBadge">โหมด Agent — ตรวจสอบก่อนอนุมัติ</span>
+        <h3 id="approvalModalTitle">ตรวจสอบคำตอบก่อนกดตกลง</h3>
+      </div>
+      <button class="icon-btn" type="button" data-close-dialog="approvalDialog" aria-label="ปิดหน้าต่าง">✕</button>
+    </div>
+
+    <div class="modal-body approval-grid">
+      <!-- Left: Customer Review Context -->
+      <div class="approval-source">
+        <h4>รีวิวจากลูกค้า</h4>
+        <div class="source-card">
+          <div class="source-header">
+            <div class="avatar" id="modalAvatar">A</div>
+            <div>
+              <div class="reviewer-name" id="modalAuthor">ชื่อลูกค้า</div>
+              <div class="reviewer-meta" id="modalMeta">5 ดาว • เมื่อวานนี้</div>
+            </div>
+          </div>
+          <div class="source-stars" id="modalStars">★★★★★</div>
+          <p class="source-text" id="modalReviewText">ไม่มีข้อความ</p>
+          <div class="risk-banner" id="modalRiskBanner"></div>
+        </div>
+
+        <div class="safety-checklist-box">
+          <h4>ผลตรวจสอบความปลอดภัยธุรกิจอัตโนมัติ</h4>
+          <ul id="safetyChecksList" class="safety-list"></ul>
+        </div>
+      </div>
+
+      <!-- Right: Editable Reply Draft -->
+      <div class="approval-editor">
+        <div class="editor-header">
+          <h4>ร่างคำตอบ (แก้ไขได้ก่อนกดตกลง)</h4>
+          <div class="tone-pills" role="group" aria-label="ปรับโทนคำตอบ">
+            <button type="button" class="pill-btn" data-tone="warm">อบอุ่นเป็นกันเอง</button>
+            <button type="button" class="pill-btn" data-tone="short">กระชับ</button>
+            <button type="button" class="pill-btn" data-tone="formal">สุภาพทางการ</button>
+          </div>
+        </div>
+
+        <textarea
+          id="approvalTextarea"
+          rows="7"
+          placeholder="พิมพ์หรือแก้ไขคำตอบที่นี่..."
+        ></textarea>
+
+        <div class="editor-meta">
+          <span id="charCount">0 ตัวอักษร</span>
+          <button type="button" class="btn-link" id="btnRegenerateAgent">ให้ Agent ร่างใหม่อีกครั้ง</button>
+        </div>
+
+        <div id="safetyWarningAlert" class="alert-danger hidden" role="alert"></div>
+
+        <label class="confirm-checkbox">
+          <input type="checkbox" id="confirmSafeCheckbox" />
+          <span>ฉันได้ตรวจสอบข้อความแล้ว ยืนยันว่าเหมาะสมและไม่ก่อให้เกิดผลเสียต่อธุรกิจ</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" data-close-dialog="approvalDialog">ยกเลิก</button>
+      <button type="button" class="btn btn-secondary" id="btnSaveDraftOnly">บันทึกเป็นฉบับร่างไว้ก่อน</button>
+      <button type="button" class="btn btn-success" id="btnApproveAndCopy" disabled>
+        ตกลง อนุมัติและคัดลอกคำตอบ
+      </button>
+    </div>
+  </dialog>
+
+  <!-- Modal: Add New Review -->
+  <dialog id="addReviewDialog" class="modal" aria-labelledby="addReviewTitle">
+    <form id="addReviewForm" method="dialog">
+      <div class="modal-header">
+        <h3 id="addReviewTitle">เพิ่มรีวิวใหม่เข้าระบบ</h3>
+        <button class="icon-btn" type="button" data-close-dialog="addReviewDialog" aria-label="ปิด">✕</button>
+      </div>
+      <div class="modal-body form-stack">
+        <label class="field">
+          <span>ชื่อลูกค้า</span>
+          <input type="text" id="newAuthor" required placeholder="เช่น คุณสมชาย ใจดี" />
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span>คะแนนดาว</span>
+            <select id="newRating">
+              <option value="5">5 ดาว (ดีมาก)</option>
+              <option value="4">4 ดาว (ดี)</option>
+              <option value="3">3 ดาว (ปานกลาง)</option>
+              <option value="2">2 ดาว (ควรปรับปรุง)</option>
+              <option value="1">1 ดาว (ไม่ประทับใจ)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>จำนวนรูปภาพที่แนบ</span>
+            <input type="number" id="newPhotoCount" min="0" max="20" value="0" />
+          </label>
+        </div>
+        <label class="field">
+          <span>ข้อความรีวิว (เว้นว่างได้หากลูกค้าให้เฉพาะดาว)</span>
+          <textarea id="newText" rows="4" placeholder="วางข้อความรีวิวจาก Google Business Profile ที่นี่..."></textarea>
+        </label>
+        <label class="confirm-checkbox">
+          <input type="checkbox" id="newAutoDraft" checked />
+          <span>ให้ Agent ร่างคำตอบรอไว้ให้ตรวจสอบทันที</span>
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-dialog="addReviewDialog">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">เพิ่มรีวิว</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal: Settings -->
+  <dialog id="settingsDialog" class="modal" aria-labelledby="settingsTitle">
+    <form id="settingsForm" method="dialog">
+      <div class="modal-header">
+        <h3 id="settingsTitle">ตั้งค่า TUTAตอบรีวิว &amp; Agent</h3>
+        <button class="icon-btn" type="button" data-close-dialog="settingsDialog" aria-label="ปิด">✕</button>
+      </div>
+      <div class="modal-body form-stack">
+        <label class="field">
+          <span>ชื่อธุรกิจ / สถานที่</span>
+          <input type="text" id="setBusinessName" required />
+        </label>
+        <div class="field-row">
+          <label class="field">
+            <span>คำลงท้ายที่ใช้</span>
+            <select id="setPoliteWord">
+              <option value="ครับ">ครับ</option>
+              <option value="ค่ะ">ค่ะ</option>
+              <option value="ครับ/ค่ะ">ครับ/ค่ะ</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>โทนเสียงหลักของ Agent</span>
+            <select id="setDefaultTone">
+              <option value="warm">อบอุ่น เป็นกันเอง</option>
+              <option value="short">กระชับ อ่านง่าย</option>
+              <option value="formal">สุภาพ ทางการ</option>
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span>Gemini API Key (ไม่บังคับ — หากใส่จะให้ Gemini AI ช่วยร่างเฉพาะเจาะจงยิ่งขึ้น)</span>
+          <input type="password" id="setGeminiKey" placeholder="AIza... (เว้นว่างเพื่อใช้ Smart Agent ในเครื่อง)" autocomplete="off" />
+          <small class="field-hint">เก็บเฉพาะในเบราว์เซอร์เครื่องนี้ (localStorage) และยังคงบังคับให้คุณกด "ตกลง" ก่อนส่งทุกครั้ง</small>
+        </label>
+        <div class="settings-divider"></div>
+        <div class="field-row">
+          <label class="field">
+            <span>โหมดจอ E-Ink Reader (Android)</span>
+            <select id="setEinkMode">
+              <option value="ci-green">Color E-Ink (CI เขียวเข้ม-เหลืองเข้ม / อักษรขาว)</option>
+              <option value="eink-mono">E-Ink ขาว-ดำ (คอนทราสต์สูง ลดภาพค้าง)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>ขนาดตัวอักษรสำหรับอ่านบน E-Ink</span>
+            <select id="setFontScale">
+              <option value="normal">ปกติ (16px)</option>
+              <option value="large">ใหญ่ อ่านสบายตา (18px)</option>
+              <option value="xlarge">ใหญ่มาก (20px)</option>
+            </select>
+          </label>
+        </div>
+        <label class="confirm-checkbox">
+          <input type="checkbox" id="setShowPageBar" checked />
+          <span>แสดงแถบปุ่ม "เลื่อนขึ้น/ลงทีละหน้า" (ลดการลากนิ้วและลด Ghosting บนจอ E-Ink)</span>
+        </label>
+        <div class="settings-divider"></div>
+        <div class="field-row">
+          <button type="button" class="btn btn-secondary" id="btnExportJson">สำรองข้อมูล (Export JSON)</button>
+          <button type="button" class="btn btn-ghost text-danger" id="btnResetDemo">รีเซ็ตข้อมูลตัวอย่าง</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-dialog="settingsDialog">ปิด</button>
+        <button type="submit" class="btn btn-primary">บันทึกการตั้งค่า</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- E-Ink Android Page-Turn Bar (ลดการไถจอเพื่อกัน Ghosting) -->
+  <div id="einkPageBar" class="eink-page-bar" aria-label="ปุ่มเลื่อนหน้าสำหรับ E-Ink">
+    <button type="button" class="btn btn-secondary" id="btnPageUp">หน้าก่อนหน้า</button>
+    <button type="button" class="btn btn-secondary" id="btnPageTop">บนสุด</button>
+    <button type="button" class="btn btn-primary" id="btnPageDown">หน้าถัดไป</button>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
