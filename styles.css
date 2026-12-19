@@ -926,6 +926,37 @@ dialog::backdrop {
   color: var(--text-muted);
 }
 
+.live-status-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gbp-settings-box {
+  background: #0b2e23;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.gbp-settings-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #ffffff;
+  margin-bottom: 4px;
+}
+
+[data-theme="eink-mono"] .gbp-settings-box {
+  background: #ffffff !important;
+  color: #000000 !important;
+  border-color: #000000 !important;
+}
+
+[data-theme="eink-mono"] .gbp-settings-title {
+  color: #000000 !important;
+}
+
 .settings-divider {
   height: 2px;
   background: rgba(217, 155, 16, 0.45);
