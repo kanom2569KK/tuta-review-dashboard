@@ -60,21 +60,27 @@
 
       <div class="sidebar-card safety-card">
         <div class="mini-winbar">
-          <span>SAFETY LOCK</span>
-          <span>ON</span>
+          <span>ACCESS ROLE</span>
+          <span id="roleBadgeShort">VIEW ONLY</span>
         </div>
         <div class="safety-card-body">
           <div class="safety-title">
-            <span>โหมดความปลอดภัยธุรกิจ</span>
+            <span id="roleStatusTitle">โหมดดูรายงานเท่านั้น</span>
           </div>
-          <p class="safety-desc">
-            ระบบล็อกการส่งอัตโนมัติไว้ 100% ทุกคำตอบจาก Agent จะต้องแสดงให้คุณตรวจสอบและกด <strong>"ตกลง"</strong> ก่อนเสมอ
+          <p class="safety-desc" id="roleStatusDesc">
+            สำหรับคุณพ่อนายก อุดม, พี่ Tum และน้อง Puiky — ดูข้อมูลได้เท่านั้น ผู้มีสิทธิ์ตอบรีวิวคือ <strong>TuTa</strong>
           </p>
         </div>
       </div>
 
       <div class="sidebar-footer">
-        <button class="btn btn-secondary btn-full" id="btnOpenSettings" type="button">
+        <button class="btn btn-primary btn-full" id="btnUnlockTuTa" type="button">
+          เข้าสู่โหมด TuTa (ผู้ตอบ)
+        </button>
+        <button class="btn btn-ghost btn-full hidden" id="btnLockReadOnly" type="button">
+          สลับกลับเป็นโหมดดูรายงาน
+        </button>
+        <button class="btn btn-secondary btn-full admin-only" id="btnOpenSettings" type="button">
           ตั้งค่า E-Ink &amp; Agent
         </button>
         <button class="btn btn-ghost btn-full" id="btnToggleTheme" type="button">
@@ -98,10 +104,10 @@
           <button class="btn btn-success" id="btnSyncSheets" type="button">
             ซิงก์ Google Sheets
           </button>
-          <button class="btn btn-agent" id="btnAgentDraftAll" type="button">
+          <button class="btn btn-agent admin-only" id="btnAgentDraftAll" type="button">
             ให้ Agent ร่างรีวิวที่ยังไม่ได้ตอบทั้งหมด
           </button>
-          <button class="btn btn-primary" id="btnAddReview" type="button">
+          <button class="btn btn-primary admin-only" id="btnAddReview" type="button">
             + เพิ่มรีวิวใหม่
           </button>
         </div>
@@ -345,6 +351,10 @@
             </select>
           </label>
         </div>
+        <label class="field">
+          <span>เปลี่ยนรหัส PIN ของ TuTa (สำหรับปลดล็อกสิทธิ์ผู้ตอบรีวิว)</span>
+          <input type="password" id="setTuTaPin" inputmode="numeric" placeholder="ค่าเริ่มต้น: 1234" autocomplete="off" />
+        </label>
         <label class="confirm-checkbox">
           <input type="checkbox" id="setShowPageBar" checked />
           <span>แสดงแถบปุ่ม "เลื่อนขึ้น/ลงทีละหน้า" (ลดการลากนิ้วและลด Ghosting บนจอ E-Ink)</span>
@@ -396,6 +406,33 @@
       <div class="modal-footer">
         <button type="button" class="btn btn-ghost" data-close-dialog="settingsDialog">ปิด</button>
         <button type="submit" class="btn btn-primary">บันทึกการตั้งค่า</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal: Unlock TuTa Responder Mode -->
+  <dialog id="tutaLoginDialog" class="modal" aria-labelledby="tutaLoginTitle">
+    <form id="tutaLoginForm" method="dialog">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">สิทธิ์ผู้ตอบรีวิว</span>
+          <h3 id="tutaLoginTitle">เข้าสู่โหมด TuTa (ผู้ตอบเท่านั้น)</h3>
+        </div>
+        <button class="icon-btn" type="button" data-close-dialog="tutaLoginDialog" aria-label="ปิด">✕</button>
+      </div>
+      <div class="modal-body form-stack">
+        <p class="field-hint">
+          หน้านี้สำหรับ <strong>TuTa</strong> เท่านั้นเพื่อแก้ไข ร่างคำตอบ และอนุมัติการตอบรีวิว (สมาชิกท่านอื่นสามารถดูรายงานได้โดยไม่ต้องใส่รหัส)
+        </p>
+        <label class="field">
+          <span>รหัสผ่าน PIN ของ TuTa</span>
+          <input type="password" id="tutaPinInput" inputmode="numeric" placeholder="กรอกรหัส PIN (ค่าเริ่มต้น: 1234)" required autocomplete="off" />
+        </label>
+        <p id="tutaPinError" class="alert-danger hidden">รหัส PIN ไม่ถูกต้อง กรุณาลองใหม่อีกครั้ง</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-close-dialog="tutaLoginDialog">ยกเลิก</button>
+        <button type="submit" class="btn btn-primary">ปลดล็อกโหมด TuTa</button>
       </div>
     </form>
   </dialog>
