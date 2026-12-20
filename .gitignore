@@ -1,3 +1,6 @@
 .gbp-config.json
 .gbp-tokens.json
+.clasp.json
+.clasprc.json
 *.log
+

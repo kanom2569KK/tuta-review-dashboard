@@ -495,35 +495,19 @@ function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
 
-    // กรณีเป็น LINE Webhook Event (เช่น เชิญบอทเข้ากลุ่ม "บ้านคุณอุดมแนวสุข (4)")
+    // กรณีเป็น LINE Webhook Event (โหมดเงียบ 100%: จับ Group ID อัตโนมัติแล้วล็อกทันที ไม่ตอบแทรกแชทในกลุ่ม)
     if (Array.isArray(body.events)) {
       const props = PropertiesService.getScriptProperties();
+      const existingGroupId = props.getProperty("LINE_GROUP_ID");
       const lockGroup = props.getProperty("LOCK_LINE_GROUP_ID") === "true";
       for (const ev of body.events) {
         const src = ev.source || {};
         // รับเฉพาะ groupId หรือ roomId เพื่อไม่ให้แชท 1-on-1 มาทับกลุ่มครอบครัว
         const groupId = src.groupId || src.roomId;
-        if (groupId && !lockGroup) {
+        if (groupId && !lockGroup && !existingGroupId) {
           props.setProperty("LINE_GROUP_ID", groupId);
-          Logger.log("Captured LINE_GROUP_ID: " + groupId);
-          const token = props.getProperty("LINE_CHANNEL_ACCESS_TOKEN");
-          if (token && ev.replyToken && (ev.type === "join" || (ev.type === "message" && /id|เริ่ม|เชื่อม/i.test((ev.message && ev.message.text) || "")))) {
-            UrlFetchApp.fetch("https://api.line.me/v2/bot/message/reply", {
-              method: "post",
-              contentType: "application/json",
-              headers: { Authorization: "Bearer " + token },
-              payload: JSON.stringify({
-                replyToken: ev.replyToken,
-                messages: [
-                  {
-                    type: "text",
-                    text: `เชื่อมต่อกลุ่มเรียบร้อยแล้วครับ!\nGroup ID: ${groupId}\nระบบจะส่งสรุปรีวิว ${BUSINESS_NAME} ทุกวันเวลา 09:00 น. ครับ`,
-                  },
-                ],
-              }),
-              muteHttpExceptions: true,
-            });
-          }
+          props.setProperty("LOCK_LINE_GROUP_ID", "true");
+          Logger.log("Captured & auto-locked LINE_GROUP_ID: " + groupId);
         }
       }
       return jsonResponse_({ ok: true });
