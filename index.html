@@ -95,8 +95,8 @@
           <p class="subtitle">เลือกได้ทั้ง <strong>ตอบเอง</strong> หรือให้ <strong>Agent ช่วยร่าง</strong> แล้วตรวจสอบก่อนกดตกลง</p>
         </div>
         <div class="topbar-actions">
-          <button class="btn btn-success" id="btnSyncGoogle" type="button">
-            ดึงรีวิวจริงจาก Google
+          <button class="btn btn-success" id="btnSyncSheets" type="button">
+            ซิงก์ Google Sheets
           </button>
           <button class="btn btn-agent" id="btnAgentDraftAll" type="button">
             ให้ Agent ร่างรีวิวที่ยังไม่ได้ตอบทั้งหมด
@@ -349,6 +349,19 @@
           <input type="checkbox" id="setShowPageBar" checked />
           <span>แสดงแถบปุ่ม "เลื่อนขึ้น/ลงทีละหน้า" (ลดการลากนิ้วและลด Ghosting บนจอ E-Ink)</span>
         </label>
+        <div class="settings-divider"></div>
+        <div class="gbp-settings-box">
+          <div class="gbp-settings-title">เชื่อมต่อ Google Sheets + Gmail (Apps Script — ฟรี 100% ของ Google เอง)</div>
+          <p class="field-hint">ฐานข้อมูล: <a href="https://docs.google.com/spreadsheets/d/1kTW_fIQFCNnSFl_ROw86x2M7vVjWU0JF7ih0QABeP1s/edit" target="_blank" rel="noopener">TUTAตอบรีวิว - ฐานข้อมูลรีวิว</a></p>
+          <label class="field" style="margin-top:8px;">
+            <span>Apps Script Web App URL (https://script.google.com/macros/s/.../exec)</span>
+            <input type="text" id="setSheetsWebAppUrl" placeholder="วางลิงก์ Web App ที่ได้จาก Apps Script ที่นี่" autocomplete="off" />
+          </label>
+          <div class="card-actions" style="margin-top:10px;">
+            <button type="button" class="btn btn-success" id="btnTestSheetsSync">ซิงก์รีวิวจาก Google Sheets ทันที</button>
+            <button type="button" class="btn btn-secondary" id="btnPullGmailNow">ดึงอีเมลรีวิวใหม่จาก Gmail เดี๋ยวนี้</button>
+          </div>
+        </div>
         <div class="settings-divider"></div>
         <div class="gbp-settings-box">
           <div class="gbp-settings-title">เชื่อมต่อ Google Business Profile จริง (ดึงรีวิว + ตอบขึ้น Google ทันที)</div>
