@@ -39,8 +39,10 @@ function fetchNewReviewsFromGmail() {
       const plain = msg.getPlainBody() || "";
       const html = msg.getBody() || "";
 
-      // กรองเฉพาะอีเมลที่เกี่ยวกับรีวิวลูกค้า
-      if (!/review|รีวิว|star|ดาว/i.test(subject + " " + plain.slice(0, 400))) {
+      // กรองเฉพาะอีเมลแจ้งเตือนรีวิวลูกค้าจริง (ข้ามอีเมลการตลาดของ Google)
+      const isMarketing = /รีวิวเพิ่มเติม ความน่าเชื่อถือมากขึ้น|ขอรีวิวเพิ่มจากลูกค้า/.test(plain);
+      const hasReviewLink = /business\.google\.com\/n\/\d+\/reviews/i.test(html + " " + plain);
+      if (isMarketing || !hasReviewLink) {
         continue;
       }
 
@@ -244,14 +246,19 @@ function parseReviewEmail_(subject, plain, html) {
   if (starCount >= 1 && starCount <= 5) rating = starCount;
   else if (outOfMatch) rating = Number(outOfMatch[1]);
 
-  // ข้อความรีวิว (ตัดส่วนหัว/ท้ายของอีเมลแบบพื้นฐาน)
+  // ข้อความรีวิว (ตัดลิงก์ <https://...> และ URL ทั้งหมดออก)
+  const stripped = plain
+    .replace(/<https?:\/\/[^>]+>/g, " ")
+    .replace(/https?:\/\/\S+/g, " ")
+    .replace(/อ่านรีวิว/g, " ")
+    .replace(/ดูรีวิวทั้งหมด/g, " ");
   let text = "";
-  const lines = plain
+  const lines = stripped
     .split(/\r?\n/)
     .map((l) => l.trim())
-    .filter((l) => l && !/^https?:\/\//.test(l) && !/unsubscribe|view review|ตอบกลับ|reply/i.test(l));
+    .filter((l) => l && !/unsubscribe|view review|ตอบกลับ|reply|google llc/i.test(l));
   if (lines.length > 0) {
-    text = lines.slice(0, 4).join(" ").slice(0, 500);
+    text = lines.slice(0, 4).join(" ").replace(/\s{2,}/g, " ").trim().slice(0, 400);
   }
 
   // ลิงก์กดเปิดไปตอบรีวิวบน Google โดยตรง
