@@ -3,12 +3,15 @@
   const STORAGE_KEY = "tuta_review_dashboard_v1";
   const SETTINGS_KEY = "tuta_review_settings_v1";
 
+  const DEFAULT_SHEETS_WEBAPP_URL =
+    "https://script.google.com/macros/s/AKfycbyrc7xSfG2jFY5Lc4GJzSleUDfd5rqt3N7AMzOz0v1RftQFJn98UVqDeTc7uANQ8sq9/exec";
+
   const DEFAULT_SETTINGS = {
     businessName: "ตลาดอุดมสุขกบินทร์บุรี",
     politeWord: "ครับ",
     defaultTone: "warm",
     geminiApiKey: "",
-    sheetsWebAppUrl: "",
+    sheetsWebAppUrl: DEFAULT_SHEETS_WEBAPP_URL,
     theme: "ci-green", // ci-green (Color E-Ink CI) | eink-mono (B&W E-Ink)
     fontScale: "large", // normal | large | xlarge
     showPageBar: true,
@@ -132,7 +135,9 @@
   function loadSettings() {
     try {
       const raw = localStorage.getItem(SETTINGS_KEY);
-      return raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : { ...DEFAULT_SETTINGS };
+      const parsed = raw ? { ...DEFAULT_SETTINGS, ...JSON.parse(raw) } : { ...DEFAULT_SETTINGS };
+      if (!parsed.sheetsWebAppUrl) parsed.sheetsWebAppUrl = DEFAULT_SHEETS_WEBAPP_URL;
+      return parsed;
     } catch {
       return { ...DEFAULT_SETTINGS };
     }
@@ -1210,6 +1215,9 @@
     );
   });
   render();
+  if (settings.sheetsWebAppUrl) {
+    syncFromGoogleSheets(false);
+  }
   refreshGbpStatus().then(() => {
     if (new URLSearchParams(window.location.search).get("gbp") === "connected") {
       history.replaceState({}, "", "/");
