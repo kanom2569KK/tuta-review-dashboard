@@ -575,7 +575,7 @@
     confirmSafeCheckbox.checked = false;
     btnApproveAndCopy.textContent = review.isLiveGoogle
       ? "ตกลง อนุมัติและส่งขึ้น Google จริงทันที"
-      : "ตกลง อนุมัติและคัดลอกคำตอบ (โหมดทดลอง)";
+      : "ตกลงและคัดลอกคำตอบ";
 
     updateToneButtons();
     validateApprovalModal();
