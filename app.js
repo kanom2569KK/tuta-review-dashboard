@@ -8,6 +8,7 @@
     politeWord: "ครับ",
     defaultTone: "warm",
     geminiApiKey: "",
+    sheetsWebAppUrl: "",
     theme: "ci-green", // ci-green (Color E-Ink CI) | eink-mono (B&W E-Ink)
     fontScale: "large", // normal | large | xlarge
     showPageBar: true,
@@ -642,6 +643,7 @@
       review.agentDraft = draft;
       review.status = "pending_approval";
       saveReviews();
+      saveReplyToSheets(review);
       render();
       openApprovalModal(id);
     } else if (action === "open-approval") {
@@ -692,6 +694,7 @@
       review.repliedAt = review.isLiveGoogle ? "ส่งขึ้น Google จริงแล้ว" : "เมื่อสักครู่";
       openManualIds.delete(id);
       saveReviews();
+      saveReplyToSheets(review);
       render();
       if (review.isLiveGoogle) {
         showToast("ส่งคำตอบขึ้น Google Business Profile จริงเรียบร้อยแล้ว");
@@ -751,6 +754,7 @@
     review.agentDraft = approvalTextarea.value.trim();
     review.status = "pending_approval";
     saveReviews();
+    saveReplyToSheets(review);
     approvalDialog.close();
     render();
     showToast("บันทึกฉบับร่างไว้ในหมวดรออนุมัติแล้ว");
@@ -778,6 +782,7 @@
     review.replyMode = "agent";
     review.repliedAt = review.isLiveGoogle ? "อนุมัติและส่งขึ้น Google จริงแล้ว" : "อนุมัติเมื่อสักครู่";
     saveReviews();
+    saveReplyToSheets(review);
     approvalDialog.close();
     render();
 
@@ -931,6 +936,7 @@
         saveSettings();
       }
       saveReviews();
+      saveReplyToSheets(review);
       render();
       showToast(`ดึงรีวิวจริงจาก Google สำเร็จ ${reviews.length} รายการ`);
     } catch (err) {
@@ -1017,12 +1023,99 @@
     showToast("ยกเลิกการเชื่อมต่อบัญชี Google แล้ว (กลับสู่โหมดทดลอง)");
   });
 
+  // Google Sheets + Gmail (Apps Script Web App — 100% Google Native, Free)
+  async function syncFromGoogleSheets(pullGmail = false) {
+    const url = (settings.sheetsWebAppUrl || "").trim();
+    if (!url) {
+      showToast("กรุณาวาง Apps Script Web App URL ในหน้าตั้งค่าก่อนครับ");
+      document.getElementById("btnOpenSettings").click();
+      return;
+    }
+
+    const syncBtn = document.getElementById("btnSyncSheets");
+    if (syncBtn) {
+      syncBtn.disabled = true;
+      syncBtn.textContent = pullGmail ? "กำลังดึงอีเมล Gmail..." : "กำลังซิงก์ Sheets...";
+    }
+
+    try {
+      const endpoint = pullGmail
+        ? `${url}${url.includes("?") ? "&" : "?"}action=sync`
+        : `${url}${url.includes("?") ? "&" : "?"}action=list`;
+      const res = await fetch(endpoint);
+      const data = await res.json();
+      if (!data.ok || !Array.isArray(data.reviews)) {
+        throw new Error(data.error || "รูปแบบข้อมูลจาก Google Sheets ไม่ถูกต้อง");
+      }
+
+      reviews = data.reviews;
+      saveReviews();
+      render();
+
+      const badge = document.getElementById("gbpLiveBadge");
+      if (badge) {
+        badge.className = "status-pill pill-replied";
+        badge.textContent = `ซิงก์ Google Sheets แล้ว (${reviews.length} รีวิว)`;
+      }
+      showToast(
+        pullGmail
+          ? `ดึงอีเมลใหม่จาก Gmail +${data.added || 0} รายการ (รวม ${reviews.length} รีวิว)`
+          : `ซิงก์ข้อมูลจาก Google Sheets สำเร็จ (${reviews.length} รีวิว)`
+      );
+    } catch (err) {
+      showToast(`ซิงก์ Google Sheets ไม่สำเร็จ: ${err.message}`);
+    } finally {
+      if (syncBtn) {
+        syncBtn.disabled = false;
+        syncBtn.textContent = "ซิงก์ Google Sheets";
+      }
+    }
+  }
+
+  async function saveReplyToSheets(review) {
+    const url = (settings.sheetsWebAppUrl || "").trim();
+    if (!url) return;
+    try {
+      await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "save_reply",
+          id: review.id,
+          timeLabel: review.timeLabel,
+          author: review.author,
+          rating: review.rating,
+          text: review.text,
+          agentDraft: review.agentDraft,
+          finalReply: review.finalReply,
+          status: review.status,
+          replyUrl: review.replyUrl || "",
+        }),
+      });
+    } catch {
+      // keep local copy even if offline
+    }
+  }
+
+  document.getElementById("btnSyncSheets")?.addEventListener("click", () => syncFromGoogleSheets(false));
+  document.getElementById("btnTestSheetsSync")?.addEventListener("click", () => {
+    settings.sheetsWebAppUrl = document.getElementById("setSheetsWebAppUrl").value.trim();
+    saveSettings();
+    syncFromGoogleSheets(false);
+  });
+  document.getElementById("btnPullGmailNow")?.addEventListener("click", () => {
+    settings.sheetsWebAppUrl = document.getElementById("setSheetsWebAppUrl").value.trim();
+    saveSettings();
+    syncFromGoogleSheets(true);
+  });
+
   // Settings Modal
   document.getElementById("btnOpenSettings").addEventListener("click", async () => {
     document.getElementById("setBusinessName").value = settings.businessName;
     document.getElementById("setPoliteWord").value = settings.politeWord;
     document.getElementById("setDefaultTone").value = settings.defaultTone;
     document.getElementById("setGeminiKey").value = settings.geminiApiKey || "";
+    document.getElementById("setSheetsWebAppUrl").value = settings.sheetsWebAppUrl || "";
     document.getElementById("setEinkMode").value = settings.theme || "ci-green";
     document.getElementById("setFontScale").value = settings.fontScale || "large";
     document.getElementById("setShowPageBar").checked = settings.showPageBar !== false;
@@ -1039,6 +1132,7 @@
     settings.politeWord = document.getElementById("setPoliteWord").value;
     settings.defaultTone = document.getElementById("setDefaultTone").value;
     settings.geminiApiKey = document.getElementById("setGeminiKey").value.trim();
+    settings.sheetsWebAppUrl = document.getElementById("setSheetsWebAppUrl").value.trim();
     settings.theme = document.getElementById("setEinkMode").value;
     settings.fontScale = document.getElementById("setFontScale").value;
     settings.showPageBar = document.getElementById("setShowPageBar").checked;
