@@ -938,8 +938,19 @@ dialog::backdrop {
 
 .field-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 12px;
+  align-items: end;
+}
+
+.field {
+  min-width: 0;
+}
+
+.field select,
+.field input {
+  width: 100%;
+  min-width: 0;
 }
 
 .field-hint {
