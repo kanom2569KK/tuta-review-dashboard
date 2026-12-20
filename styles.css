@@ -572,10 +572,12 @@ select:focus {
 }
 
 .avatar {
+  --basket-fg: var(--forest);
+  --basket-bg: var(--yellow);
   width: 42px;
   height: 42px;
   border-radius: 10px;
-  background: var(--cream);
+  background: var(--yellow);
   border: 2px solid var(--forest);
   color: var(--forest);
   font-weight: 700;
@@ -585,22 +587,16 @@ select:focus {
 }
 
 .avatar-basket .basket-icon {
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   display: block;
 }
 
 [data-theme="eink-mono"] .avatar {
+  --basket-fg: #000000;
+  --basket-bg: #ffffff;
   background: #ffffff !important;
   border-color: #000000 !important;
-}
-
-[data-theme="eink-mono"] .avatar-basket .basket-icon path {
-  stroke: #000000 !important;
-}
-
-[data-theme="eink-mono"] .avatar-basket .basket-icon path[fill] {
-  fill: #ffffff !important;
 }
 
 .reviewer-name {
