@@ -449,8 +449,17 @@
     const bodyHtml = cleanedText
       ? `<p class="review-body">${escapeHtml(cleanedText)}</p>`
       : `<p class="review-body empty-body">(ลูกค้าให้คะแนน ${r.rating} ดาว โดยไม่ได้พิมพ์ข้อความ)</p>`;
+    const isFacebook = String(r.source || "").toLowerCase().includes("facebook");
+    const isRentalLead = String(r.source || "").includes("สนใจเช่า");
+    const sourcePill = isRentalLead
+      ? `<span class="status-pill pill-pending">Facebook • สนใจเช่าแผง!</span>`
+      : isFacebook
+      ? `<span class="status-pill pill-risk-med">Facebook</span>`
+      : "";
     const googleLinkBtn = isTuTaResponder && r.replyUrl
-      ? `<a class="btn btn-secondary" href="${escapeHtml(r.replyUrl)}" target="_blank" rel="noopener">เปิดดูและตอบรีวิวนี้บน Google</a>`
+      ? `<a class="btn btn-secondary" href="${escapeHtml(r.replyUrl)}" target="_blank" rel="noopener">${
+          isFacebook ? "เปิดดูและตอบบน Facebook" : "เปิดดูและตอบรีวิวนี้บน Google"
+        }</a>`
       : "";
 
     let replySection = "";
@@ -540,6 +549,7 @@
             </div>
           </div>
           <div class="card-badges">
+            ${sourcePill}
             <span class="status-pill ${risk.bannerClass}">${risk.label}</span>
             ${statusPill}
           </div>
