@@ -572,16 +572,35 @@ select:focus {
 }
 
 .avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: var(--yellow);
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  background: var(--cream);
   border: 2px solid var(--forest);
   color: var(--forest);
   font-weight: 700;
   display: grid;
   place-items: center;
   flex-shrink: 0;
+}
+
+.avatar-basket .basket-icon {
+  width: 26px;
+  height: 26px;
+  display: block;
+}
+
+[data-theme="eink-mono"] .avatar {
+  background: #ffffff !important;
+  border-color: #000000 !important;
+}
+
+[data-theme="eink-mono"] .avatar-basket .basket-icon path {
+  stroke: #000000 !important;
+}
+
+[data-theme="eink-mono"] .avatar-basket .basket-icon path[fill] {
+  fill: #ffffff !important;
 }
 
 .reviewer-name {
