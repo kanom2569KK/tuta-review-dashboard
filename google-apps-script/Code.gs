@@ -72,15 +72,105 @@ function fetchNewReviewsFromGmail() {
     thread.addLabel(label);
   }
 
+  // ดึงคอมเมนต์ใหม่จากเพจ Facebook ผ่าน Meta Graph API (ถ้าตั้งค่า FB_PAGE_ID และ FB_PAGE_ACCESS_TOKEN ไว้)
+  let fbAdded = 0;
+  try {
+    const fbRes = fetchNewFacebookComments();
+    fbAdded = fbRes.added || 0;
+  } catch (err) {
+    Logger.log("Facebook sync skipped/error: " + err);
+  }
+
   // ส่งสรุป LINE Flex Message ประจำวัน (ถ้าตั้งค่า LINE_CHANNEL_ACCESS_TOKEN และ LINE_GROUP_ID ไว้แล้ว)
   try {
-    sendDailyLineSummary(addedCount);
+    sendDailyLineSummary(addedCount + fbAdded);
   } catch (err) {
     Logger.log("LINE send skipped/error: " + err);
   }
 
-  Logger.log("fetchNewReviewsFromGmail completed. Added: " + addedCount);
-  return { added: addedCount };
+  Logger.log("Daily sync completed. Gmail: " + addedCount + ", Facebook: " + fbAdded);
+  return { added: addedCount + fbAdded, gmailAdded: addedCount, fbAdded: fbAdded };
+}
+
+/**
+ * 1.5) ดึงคอมเมนต์จริงใต้โพสต์ล่าสุดของเพจ Facebook ผ่าน Meta Graph API (ฟรี 100%)
+ * ต้องใส่ FB_PAGE_ID และ FB_PAGE_ACCESS_TOKEN ใน Script Properties
+ */
+function fetchNewFacebookComments() {
+  const props = PropertiesService.getScriptProperties();
+  const pageId = props.getProperty("FB_PAGE_ID");
+  const token = props.getProperty("FB_PAGE_ACCESS_TOKEN");
+  if (!pageId || !token) {
+    Logger.log("ยังไม่ได้ตั้งค่า FB_PAGE_ID หรือ FB_PAGE_ACCESS_TOKEN ใน Script Properties");
+    return { ok: false, added: 0, reason: "missing_fb_config" };
+  }
+
+  const sheet = getReviewsSheet_();
+  const existingIds = getExistingReviewIds_(sheet);
+
+  const fields = encodeURIComponent(
+    "id,message,permalink_url,comments.limit(20){id,from,message,created_time,permalink_url}"
+  );
+  const url =
+    `https://graph.facebook.com/v21.0/${encodeURIComponent(pageId)}/posts?fields=${fields}&limit=10&access_token=${encodeURIComponent(token)}`;
+
+  const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
+  const data = JSON.parse(res.getContentText() || "{}");
+  if (res.getResponseCode() !== 200 || !Array.isArray(data.data)) {
+    Logger.log("Facebook API error (" + res.getResponseCode() + "): " + res.getContentText());
+    return { ok: false, added: 0, error: data.error ? data.error.message : "fb_api_error" };
+  }
+
+  let added = 0;
+  for (const post of data.data) {
+    const comments = (post.comments && post.comments.data) || [];
+    for (const c of comments) {
+      const cid = "fb-" + c.id;
+      if (existingIds.has(cid)) continue;
+
+      const text = String(c.message || "").trim();
+      if (!text) continue;
+
+      // ข้ามคอมเมนต์ที่เพจตัวเองเป็นคนตอบ
+      if (c.from && String(c.from.id) === String(pageId)) continue;
+
+      const isRentalLead = /เช่า|แผง|ล็อค|ล็อก|ว่าง|ค่าเช่า|สนใจเปิดร้าน|ติดต่อเช่า/.test(text);
+      const author = (c.from && c.from.name) || "ลูกค้า Facebook";
+      const timeStr = c.created_time
+        ? Utilities.formatDate(new Date(c.created_time), "Asia/Bangkok", "yyyy-MM-dd HH:mm")
+        : Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm");
+      const draft = generateSafeFacebookDraft_(text, isRentalLead);
+      const sourceLabel = isRentalLead ? "Facebook (สนใจเช่าแผง!)" : "Facebook";
+      const link = c.permalink_url || post.permalink_url || "";
+
+      sheet.appendRow([
+        cid,
+        timeStr,
+        author,
+        5, // คะแนนเริ่มต้นสำหรับการแสดงผล (คอมเมนต์ FB ไม่มีดาว)
+        text,
+        draft,
+        "",
+        "pending_approval",
+        link,
+        sourceLabel,
+        Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm"),
+      ]);
+
+      existingIds.add(cid);
+      added++;
+    }
+  }
+
+  Logger.log("fetchNewFacebookComments added: " + added);
+  return { ok: true, added: added };
+}
+
+function generateSafeFacebookDraft_(text, isRentalLead) {
+  if (isRentalLead) {
+    return `ขอบคุณที่สนใจพื้นที่เช่าใน${BUSINESS_NAME}นะ${POLITE_WORD} ทางทีมงานยินดีให้รายละเอียดล็อคว่างและเงื่อนไขการเช่า สามารถทักแชทเพจ (Inbox) หรือโทรสอบถามฝ่ายจัดการตลาดได้เลยนะ${POLITE_WORD}`;
+  }
+  return `ขอบคุณคุณ ลูกค้า ที่แวะมาทักทายและติดตามเพจ${BUSINESS_NAME}นะ${POLITE_WORD} หากต้องการสอบถามข้อมูลเพิ่มเติม สามารถทักแชทเพจได้ตลอดเลยนะ${POLITE_WORD}`;
 }
 
 /**
@@ -325,6 +415,10 @@ function doGet(e) {
   }
   if (action === "test_line") {
     return jsonResponse_(testSendLineSummary());
+  }
+  if (action === "sync_fb") {
+    const fbRes = fetchNewFacebookComments();
+    return jsonResponse_({ ok: fbRes.ok, added: fbRes.added || 0, error: fbRes.error || "" });
   }
   return jsonResponse_({ ok: true, reviews: readAllReviews_() });
 }
