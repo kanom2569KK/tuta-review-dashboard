@@ -368,6 +368,8 @@
     const starVal = starFilter.value;
 
     const filtered = reviews.filter((r) => {
+      // ซ่อนอีเมลการตลาดของ Google ที่ไม่ใช่รีวิวลูกค้าจริง
+      if (/รีวิวเพิ่มเติม ความน่าเชื่อถือมากขึ้น/.test(r.text || "")) return false;
       if (activeTab !== "all" && r.status !== activeTab) return false;
       if (starVal !== "all" && String(r.rating) !== starVal) return false;
       if (query) {
@@ -409,9 +411,18 @@
 
     const initial = (r.author || "?").charAt(0).toUpperCase();
     const photoBadge = r.photos > 0 ? ` • ${r.photos} ภาพ` : "";
-    const bodyHtml = r.text
-      ? `<p class="review-body">${escapeHtml(r.text)}</p>`
+    const cleanedText = (r.text || "")
+      .replace(/<https?:\/\/[^>]+>/g, "")
+      .replace(/https?:\/\/\S+/g, "")
+      .replace(/\s{2,}/g, " ")
+      .replace(/อ่านรีวิว\s*$/g, "")
+      .trim();
+    const bodyHtml = cleanedText
+      ? `<p class="review-body">${escapeHtml(cleanedText)}</p>`
       : `<p class="review-body empty-body">(ลูกค้าให้คะแนน ${r.rating} ดาว โดยไม่ได้พิมพ์ข้อความ)</p>`;
+    const googleLinkBtn = r.replyUrl
+      ? `<a class="btn btn-secondary" href="${escapeHtml(r.replyUrl)}" target="_blank" rel="noopener">เปิดดูและตอบรีวิวนี้บน Google</a>`
+      : "";
 
     let replySection = "";
     if (r.status === "pending_approval" && r.agentDraft) {
@@ -505,7 +516,7 @@
         <div class="review-stars" aria-label="${r.rating} จาก 5 ดาว">${stars}</div>
         ${bodyHtml}
         ${replySection}
-        <div class="card-actions">${actionButtons}</div>
+        <div class="card-actions">${actionButtons}${googleLinkBtn}</div>
         ${manualEditorHtml}
       </article>
     `;
@@ -547,8 +558,14 @@
     }`;
     document.getElementById("modalStars").textContent =
       "★".repeat(review.rating) + "☆".repeat(5 - review.rating);
+    const modalCleanText = (review.text || "")
+      .replace(/<https?:\/\/[^>]+>/g, "")
+      .replace(/https?:\/\/\S+/g, "")
+      .replace(/\s{2,}/g, " ")
+      .replace(/อ่านรีวิว\s*$/g, "")
+      .trim();
     document.getElementById("modalReviewText").textContent =
-      review.text || `(ลูกค้าให้ ${review.rating} ดาว โดยไม่ได้พิมพ์ข้อความ)`;
+      modalCleanText || `(ลูกค้าให้ ${review.rating} ดาว โดยไม่ได้พิมพ์ข้อความ)`;
 
     const banner = document.getElementById("modalRiskBanner");
     banner.className = `risk-banner ${risk.bannerClass}`;
