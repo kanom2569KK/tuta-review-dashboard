@@ -248,7 +248,7 @@
 
   // Smart Local Business-Safe Agent (ทำงานได้ทันทีแม้ไม่ใส่ API Key)
   function generateLocalAgentReply(review, tone = settings.defaultTone) {
-    const name = review.author ? `คุณ ${review.author}` : "คุณลูกค้า";
+    const name = "คุณ ลูกค้า";
     const biz = settings.businessName;
     const end = settings.politeWord;
     const text = (review.text || "").toLowerCase();
@@ -327,12 +327,12 @@
 กฎความปลอดภัยสูงสุด:
 - ห้ามโต้เถียง ห้ามกล่าวโทษลูกค้า ห้ามใช้ถ้อยคำประชดหรือรุนแรง
 - ห้ามสัญญาคืนเงินหรือชดเชยโดยพลการ
+- ไม่ต้องระบุชื่อลูกค้า ให้ใช้คำว่า "คุณ ลูกค้า" แทน
 - ลงท้ายด้วยคำว่า "${settings.politeWord}"
 - ใช้โทน: ${toneDesc}
 - ตอบเป็นข้อความพร้อมส่งเท่านั้น ไม่ต้องอธิบายเพิ่มเติม
 
 ข้อมูลรีวิว:
-- ชื่อลูกค้า: ${review.author}
 - คะแนน: ${review.rating} ดาว
 - จำนวนรูปภาพที่แนบ: ${review.photos || 0} รูป
 - ข้อความรีวิว: ${review.text || "(ไม่มีข้อความ ให้เฉพาะดาว)"}`;
