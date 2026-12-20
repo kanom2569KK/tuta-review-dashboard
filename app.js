@@ -738,8 +738,17 @@
       if (review.isLiveGoogle) {
         showToast("ส่งคำตอบขึ้น Google Business Profile จริงเรียบร้อยแล้ว");
       } else {
+        if (review.replyUrl) {
+          window.open(review.replyUrl, "_blank", "noopener");
+        }
         const copied = await copyToClipboard(replyText);
-        showToast(copied ? "บันทึกและคัดลอกคำตอบแล้ว พร้อมวางใน Google" : "บันทึกคำตอบเรียบร้อยแล้ว");
+        showToast(
+          review.replyUrl
+            ? "คัดลอกคำตอบและเปิดหน้ารีวิว Google แล้ว กดวาง (Ctrl+V) ได้เลย"
+            : copied
+            ? "บันทึกและคัดลอกคำตอบแล้ว พร้อมวางใน Google"
+            : "บันทึกคำตอบเรียบร้อยแล้ว"
+        );
       }
     } else if (action === "copy-reply") {
       const copied = await copyToClipboard(review.finalReply);
@@ -828,10 +837,10 @@
     if (review.isLiveGoogle) {
       showToast("อนุมัติและส่งคำตอบขึ้น Google Business Profile จริงเรียบร้อยแล้ว");
     } else {
-      const copied = await copyToClipboard(finalText);
       if (review.replyUrl) {
         window.open(review.replyUrl, "_blank", "noopener");
       }
+      const copied = await copyToClipboard(finalText);
       showToast(
         review.replyUrl
           ? "คัดลอกคำตอบและเปิดหน้ารีวิว Google แล้ว กดวาง (Ctrl+V) ได้เลย"
