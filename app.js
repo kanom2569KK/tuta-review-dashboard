@@ -12,10 +12,39 @@
     defaultTone: "warm",
     geminiApiKey: "",
     sheetsWebAppUrl: DEFAULT_SHEETS_WEBAPP_URL,
+    tutaPin: "1234",
     theme: "ci-green", // ci-green (Color E-Ink CI) | eink-mono (B&W E-Ink)
     fontScale: "large", // normal | large | xlarge
     showPageBar: true,
   };
+  const ROLE_KEY = "tuta_is_responder_v1";
+  let isTuTaResponder = localStorage.getItem(ROLE_KEY) === "true";
+
+  function applyRoleUI() {
+    document.body.classList.toggle("role-readonly", !isTuTaResponder);
+    const badgeShort = document.getElementById("roleBadgeShort");
+    const roleTitle = document.getElementById("roleStatusTitle");
+    const roleDesc = document.getElementById("roleStatusDesc");
+    const btnUnlock = document.getElementById("btnUnlockTuTa");
+    const btnLock = document.getElementById("btnLockReadOnly");
+
+    if (isTuTaResponder) {
+      if (badgeShort) badgeShort.textContent = "TUTA ADMIN";
+      if (roleTitle) roleTitle.textContent = "โหมด TuTa (ผู้มีสิทธิ์ตอบ)";
+      if (roleDesc) roleDesc.innerHTML = "ปลดล็อกสิทธิ์แก้ไข ร่างคำตอบ และอนุมัติส่งคำตอบแล้ว";
+      btnUnlock?.classList.add("hidden");
+      btnLock?.classList.remove("hidden");
+    } else {
+      if (badgeShort) badgeShort.textContent = "VIEW ONLY";
+      if (roleTitle) roleTitle.textContent = "โหมดดูรายงานเท่านั้น";
+      if (roleDesc)
+        roleDesc.innerHTML =
+          "สำหรับคุณพ่อนายก อุดม, พี่ Tum และน้อง Puiky — ดูข้อมูลได้เท่านั้น ผู้มีสิทธิ์ตอบรีวิวคือ <strong>TuTa</strong>";
+      btnUnlock?.classList.remove("hidden");
+      btnLock?.classList.add("hidden");
+      openManualIds.clear();
+    }
+  }
 
   const INITIAL_REVIEWS = [
     {
@@ -420,7 +449,7 @@
     const bodyHtml = cleanedText
       ? `<p class="review-body">${escapeHtml(cleanedText)}</p>`
       : `<p class="review-body empty-body">(ลูกค้าให้คะแนน ${r.rating} ดาว โดยไม่ได้พิมพ์ข้อความ)</p>`;
-    const googleLinkBtn = r.replyUrl
+    const googleLinkBtn = isTuTaResponder && r.replyUrl
       ? `<a class="btn btn-secondary" href="${escapeHtml(r.replyUrl)}" target="_blank" rel="noopener">เปิดดูและตอบรีวิวนี้บน Google</a>`
       : "";
 
@@ -469,7 +498,9 @@
       : "";
 
     let actionButtons = "";
-    if (r.status === "unanswered") {
+    if (!isTuTaResponder) {
+      actionButtons = `<span class="status-pill pill-unanswered">ดูรายงานเท่านั้น (รอ TuTa ดำเนินการ)</span>`;
+    } else if (r.status === "unanswered") {
       actionButtons = `
         <button type="button" class="btn btn-agent" data-action="agent-draft" data-id="${r.id}">
           ให้ Agent ร่างคำตอบ (ดูก่อนตกลง)
@@ -1169,6 +1200,7 @@
     document.getElementById("setDefaultTone").value = settings.defaultTone;
     document.getElementById("setGeminiKey").value = settings.geminiApiKey || "";
     document.getElementById("setSheetsWebAppUrl").value = settings.sheetsWebAppUrl || "";
+    document.getElementById("setTuTaPin").value = settings.tutaPin || "1234";
     document.getElementById("setEinkMode").value = settings.theme || "ci-green";
     document.getElementById("setFontScale").value = settings.fontScale || "large";
     document.getElementById("setShowPageBar").checked = settings.showPageBar !== false;
@@ -1186,6 +1218,8 @@
     settings.defaultTone = document.getElementById("setDefaultTone").value;
     settings.geminiApiKey = document.getElementById("setGeminiKey").value.trim();
     settings.sheetsWebAppUrl = document.getElementById("setSheetsWebAppUrl").value.trim();
+    const newPin = document.getElementById("setTuTaPin").value.trim();
+    if (newPin) settings.tutaPin = newPin;
     settings.theme = document.getElementById("setEinkMode").value;
     settings.fontScale = document.getElementById("setFontScale").value;
     settings.showPageBar = document.getElementById("setShowPageBar").checked;
@@ -1193,6 +1227,40 @@
     settingsDialog.close();
     render();
     showToast("บันทึกการตั้งค่า E-Ink & Agent เรียบร้อยแล้ว");
+  });
+
+  // TuTa Responder Role Login / Lock
+  const tutaLoginDialog = document.getElementById("tutaLoginDialog");
+  const tutaPinInput = document.getElementById("tutaPinInput");
+  const tutaPinError = document.getElementById("tutaPinError");
+
+  document.getElementById("btnUnlockTuTa")?.addEventListener("click", () => {
+    tutaPinError.classList.add("hidden");
+    tutaPinInput.value = "";
+    tutaLoginDialog.showModal();
+  });
+
+  document.getElementById("tutaLoginForm")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const entered = tutaPinInput.value.trim();
+    if (entered === (settings.tutaPin || "1234")) {
+      isTuTaResponder = true;
+      localStorage.setItem(ROLE_KEY, "true");
+      tutaLoginDialog.close();
+      applyRoleUI();
+      render();
+      showToast("เข้าสู่โหมด TuTa (ผู้มีสิทธิ์ตอบรีวิว) แล้ว");
+    } else {
+      tutaPinError.classList.remove("hidden");
+    }
+  });
+
+  document.getElementById("btnLockReadOnly")?.addEventListener("click", () => {
+    isTuTaResponder = false;
+    localStorage.removeItem(ROLE_KEY);
+    applyRoleUI();
+    render();
+    showToast("สลับกลับเป็นโหมดดูรายงานเท่านั้นแล้ว");
   });
 
   document.getElementById("btnExportJson").addEventListener("click", () => {
@@ -1254,6 +1322,7 @@
 
   // Init
   applyTheme();
+  applyRoleUI();
   sidebarBusinessNameEl.textContent = settings.businessName;
   defaultModeSelect.addEventListener("change", () => {
     showToast(
