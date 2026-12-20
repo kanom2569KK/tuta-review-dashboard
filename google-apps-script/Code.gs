@@ -177,10 +177,20 @@ function sendDailyLineSummary(newCount) {
         },
         {
           type: "text",
-          text: "สรุปรีวิวลูกค้า Google ประจำวัน",
+          text: "สวัสดีครับคุณพ่อนายก อุดม • พี่ Tum • TuTa • น้อง Puiky",
           size: "xs",
+          weight: "bold",
+          color: "#2D4F2B",
+          margin: "xs",
+          wrap: true,
+        },
+        {
+          type: "text",
+          text: "ผู้มีสิทธิ์อนุมัติตอบ: TuTa เท่านั้น (ท่านอื่นดูรายงานได้)",
+          size: "xxs",
           color: "#708A58",
           margin: "none",
+          wrap: true,
         },
         {
           type: "box",
