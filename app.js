@@ -389,20 +389,53 @@
     }
   }
 
+  function isMarketingReview(r) {
+    return /รีวิวเพิ่มเติม ความน่าเชื่อถือมากขึ้น|ขอรีวิวเพิ่มจากลูกค้า|ให้ลูกค้าแชร์ความประทับใจ/.test(
+      String(r?.text || "")
+    );
+  }
+
+  function isSampleReview(r) {
+    return String(r?.source || "").trim() === "Sample" || /^rev-\d+$/i.test(String(r?.id || ""));
+  }
+
+  function getValidReviews() {
+    const hasRealData = reviews.some((r) => !isSampleReview(r) && !isMarketingReview(r));
+    return reviews.filter((r) => {
+      if (isMarketingReview(r)) return false;
+      if (hasRealData && isSampleReview(r)) return false;
+      return true;
+    });
+  }
+
+  function cleanReviewText(text) {
+    return String(text || "")
+      .replace(/<https?:\/\/[^>]*>?/gi, " ")
+      .replace(/https?:\/\/\S+/gi, " ")
+      .replace(/อ่านรีวิว/g, " ")
+      .replace(/ดูรีวิวทั้งหมด/g, " ")
+      .replace(/[<>]+/g, " ")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+  }
+
+  function getActivePin() {
+    return String(settings.tutaPin || "1234").trim();
+  }
+
   // Render Dashboard
   function render() {
     updateCountsAndStats();
 
     const query = searchInput.value.trim().toLowerCase();
     const starVal = starFilter.value;
+    const validReviews = getValidReviews();
 
-    const filtered = reviews.filter((r) => {
-      // ซ่อนอีเมลการตลาดของ Google ที่ไม่ใช่รีวิวลูกค้าจริง
-      if (/รีวิวเพิ่มเติม ความน่าเชื่อถือมากขึ้น/.test(r.text || "")) return false;
+    const filtered = validReviews.filter((r) => {
       if (activeTab !== "all" && r.status !== activeTab) return false;
       if (starVal !== "all" && String(r.rating) !== starVal) return false;
       if (query) {
-        const hay = `${r.author} ${r.text} ${r.agentDraft} ${r.finalReply}`.toLowerCase();
+        const hay = `${r.author} ${cleanReviewText(r.text)} ${r.agentDraft} ${r.finalReply}`.toLowerCase();
         if (!hay.includes(query)) return false;
       }
       return true;
@@ -438,23 +471,20 @@
         ? "high-risk-card"
         : "";
 
-    const initial = (r.author || "?").charAt(0).toUpperCase();
     const photoBadge = r.photos > 0 ? ` • ${r.photos} ภาพ` : "";
-    const cleanedText = (r.text || "")
-      .replace(/<https?:\/\/[^>]+>/g, "")
-      .replace(/https?:\/\/\S+/g, "")
-      .replace(/\s{2,}/g, " ")
-      .replace(/อ่านรีวิว\s*$/g, "")
-      .trim();
+    const cleanedText = cleanReviewText(r.text);
     const bodyHtml = cleanedText
       ? `<p class="review-body">${escapeHtml(cleanedText)}</p>`
       : `<p class="review-body empty-body">(ลูกค้าให้คะแนน ${r.rating} ดาว โดยไม่ได้พิมพ์ข้อความ)</p>`;
     const isFacebook = String(r.source || "").toLowerCase().includes("facebook");
     const isRentalLead = String(r.source || "").includes("สนใจเช่า");
+    const isDigest = String(r.source || "").includes("สรุปรวม") || /รีวิวธุรกิจของคุณเมื่อเร็วๆ นี้/.test(cleanedText);
     const sourcePill = isRentalLead
       ? `<span class="status-pill pill-pending">Facebook • สนใจเช่าแผง!</span>`
       : isFacebook
       ? `<span class="status-pill pill-risk-med">Facebook</span>`
+      : isDigest
+      ? `<span class="status-pill pill-risk-med">Gmail • สรุปรวมหลายรีวิว</span>`
       : "";
     const googleLinkBtn = isTuTaResponder && r.replyUrl
       ? `<a class="btn btn-secondary" href="${escapeHtml(r.replyUrl)}" target="_blank" rel="noopener">${
@@ -564,12 +594,13 @@
   }
 
   function updateCountsAndStats() {
-    const total = reviews.length;
-    const unanswered = reviews.filter((r) => r.status === "unanswered").length;
-    const pending = reviews.filter((r) => r.status === "pending_approval").length;
-    const replied = reviews.filter((r) => r.status === "replied").length;
-    const highRisk = reviews.filter((r) => r.rating <= 3 && r.status !== "replied").length;
-    const avg = total ? (reviews.reduce((sum, r) => sum + r.rating, 0) / total).toFixed(1) : "0.0";
+    const valid = getValidReviews();
+    const total = valid.length;
+    const unanswered = valid.filter((r) => r.status === "unanswered").length;
+    const pending = valid.filter((r) => r.status === "pending_approval").length;
+    const replied = valid.filter((r) => r.status === "replied").length;
+    const highRisk = valid.filter((r) => r.rating <= 3 && r.status !== "replied").length;
+    const avg = total ? (valid.reduce((sum, r) => sum + (Number(r.rating) || 0), 0) / total).toFixed(1) : "0.0";
 
     document.getElementById("countAll").textContent = total;
     document.getElementById("countUnanswered").textContent = unanswered;
@@ -599,12 +630,7 @@
     }`;
     document.getElementById("modalStars").textContent =
       "★".repeat(review.rating) + "☆".repeat(5 - review.rating);
-    const modalCleanText = (review.text || "")
-      .replace(/<https?:\/\/[^>]+>/g, "")
-      .replace(/https?:\/\/\S+/g, "")
-      .replace(/\s{2,}/g, " ")
-      .replace(/อ่านรีวิว\s*$/g, "")
-      .trim();
+    const modalCleanText = cleanReviewText(review.text);
     document.getElementById("modalReviewText").textContent =
       modalCleanText || `(ลูกค้าให้ ${review.rating} ดาว โดยไม่ได้พิมพ์ข้อความ)`;
 
@@ -799,7 +825,7 @@
 
   // Batch Agent Draft All Unanswered
   document.getElementById("btnAgentDraftAll").addEventListener("click", async () => {
-    const targets = reviews.filter((r) => r.status === "unanswered");
+    const targets = getValidReviews().filter((r) => r.status === "unanswered");
     if (targets.length === 0) {
       showToast("ไม่มีรีวิวค้างที่ยังไม่ได้ตอบแล้วครับ");
       return;
@@ -807,6 +833,7 @@
     for (const r of targets) {
       r.agentDraft = await generateAgentDraft(r, settings.defaultTone);
       r.status = "pending_approval";
+      await saveReplyToSheets(r);
     }
     saveReviews();
     // Switch to pending approval tab so user reviews them
@@ -907,12 +934,13 @@
     const autoDraft = document.getElementById("newAutoDraft").checked;
 
     const newReview = {
-      id: "rev-" + Date.now(),
+      id: "dash-" + Date.now(),
       author,
       rating,
       photos,
       timeLabel: "เมื่อสักครู่",
       text,
+      source: "Dashboard",
       status: "unanswered",
       replyMode: null,
       agentDraft: "",
@@ -927,6 +955,7 @@
 
     reviews.unshift(newReview);
     saveReviews();
+    addReviewToSheets(newReview);
     addReviewDialog.close();
     render();
     showToast(
@@ -1006,8 +1035,10 @@
     }
 
     const syncBtn = document.getElementById("btnSyncGoogle");
-    syncBtn.disabled = true;
-    syncBtn.textContent = "กำลังดึงรีวิวจริงจาก Google...";
+    if (syncBtn) {
+      syncBtn.disabled = true;
+      syncBtn.textContent = "กำลังดึงรีวิวจริงจาก Google...";
+    }
     try {
       const res = await fetch("/api/gbp/reviews");
       const data = await res.json();
@@ -1030,14 +1061,15 @@
         saveSettings();
       }
       saveReviews();
-      saveReplyToSheets(review);
       render();
       showToast(`ดึงรีวิวจริงจาก Google สำเร็จ ${reviews.length} รายการ`);
     } catch (err) {
       showToast(`ดึงรีวิวไม่สำเร็จ: ${err.message}`);
     } finally {
-      syncBtn.disabled = false;
-      syncBtn.textContent = "ดึงรีวิวจริงจาก Google";
+      if (syncBtn) {
+        syncBtn.disabled = false;
+        syncBtn.textContent = "ดึงรีวิวจริงจาก Google";
+      }
     }
   }
 
@@ -1133,9 +1165,10 @@
     }
 
     try {
+      const sep = url.includes("?") ? "&" : "?";
       const endpoint = pullGmail
-        ? `${url}${url.includes("?") ? "&" : "?"}action=sync`
-        : `${url}${url.includes("?") ? "&" : "?"}action=list`;
+        ? `${url}${sep}action=sync&pin=${encodeURIComponent(getActivePin())}`
+        : `${url}${sep}action=list`;
       const res = await fetch(endpoint);
       const data = await res.json();
       if (!data.ok || !Array.isArray(data.reviews)) {
@@ -1146,15 +1179,16 @@
       saveReviews();
       render();
 
+      const validCount = getValidReviews().length;
       const badge = document.getElementById("gbpLiveBadge");
       if (badge) {
         badge.className = "status-pill pill-replied";
-        badge.textContent = `ซิงก์ Google Sheets แล้ว (${reviews.length} รีวิว)`;
+        badge.textContent = `ซิงก์ Google Sheets แล้ว (${validCount} รีวิว)`;
       }
       showToast(
         pullGmail
-          ? `ดึงอีเมลใหม่จาก Gmail +${data.added || 0} รายการ (รวม ${reviews.length} รีวิว)`
-          : `ซิงก์ข้อมูลจาก Google Sheets สำเร็จ (${reviews.length} รีวิว)`
+          ? `ดึงอีเมลใหม่จาก Gmail +${data.added || 0} รายการ (รวม ${validCount} รีวิว)`
+          : `ซิงก์ข้อมูลจาก Google Sheets สำเร็จ (${validCount} รีวิว)`
       );
     } catch (err) {
       showToast(`ซิงก์ Google Sheets ไม่สำเร็จ: ${err.message}`);
@@ -1168,26 +1202,96 @@
 
   async function saveReplyToSheets(review) {
     const url = (settings.sheetsWebAppUrl || "").trim();
-    if (!url) return;
+    if (!url) return false;
     try {
-      await fetch(url, {
+      const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify({
           action: "save_reply",
+          pin: getActivePin(),
           id: review.id,
           timeLabel: review.timeLabel,
           author: review.author,
           rating: review.rating,
-          text: review.text,
+          text: cleanReviewText(review.text),
           agentDraft: review.agentDraft,
           finalReply: review.finalReply,
           status: review.status,
           replyUrl: review.replyUrl || "",
         }),
       });
+      const data = await res.json();
+      if (!data.ok) {
+        showToast(`บันทึกขึ้น Sheets ไม่สำเร็จ: ${data.error || "PIN ไม่ถูกต้อง"}`);
+        return false;
+      }
+      return true;
     } catch {
       // keep local copy even if offline
+      return false;
+    }
+  }
+
+  async function addReviewToSheets(review) {
+    const url = (settings.sheetsWebAppUrl || "").trim();
+    if (!url) return false;
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "add_review",
+          pin: getActivePin(),
+          review,
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        showToast(`ซิงก์รีวิวใหม่ขึ้น Sheets ไม่สำเร็จ: ${data.error || "PIN ไม่ถูกต้อง"}`);
+        return false;
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  async function cleanupGoogleSheets() {
+    const url = (settings.sheetsWebAppUrl || "").trim();
+    if (!url) {
+      showToast("กรุณาวาง Apps Script Web App URL ก่อนครับ");
+      return;
+    }
+    if (!confirm("ต้องการลบแถว Sample, อีเมลการตลาด และล้าง URL ดิบออกจาก Google Sheets หรือไม่?")) {
+      return;
+    }
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "cleanup_sheet",
+          pin: getActivePin(),
+        }),
+      });
+      const data = await res.json();
+      if (!data.ok) {
+        showToast(`ล้างข้อมูลไม่สำเร็จ: ${data.error || "ตรวจสอบ PIN หรืออัปเดต Code.gs"}`);
+        return;
+      }
+      if (Array.isArray(data.reviews)) {
+        reviews = data.reviews;
+        saveReviews();
+        render();
+      }
+      showToast(
+        `ล้างข้อมูลสำเร็จ! ลบ Sample ${data.removedSample || 0} แถว, อีเมลการตลาด ${
+          data.removedMarketing || 0
+        } แถว, ทำความสะอาดข้อความ ${data.cleanedTextCount || 0} แถว`
+      );
+    } catch (err) {
+      showToast(`ล้างข้อมูลไม่สำเร็จ: ${err.message}`);
     }
   }
 
@@ -1201,6 +1305,11 @@
     settings.sheetsWebAppUrl = document.getElementById("setSheetsWebAppUrl").value.trim();
     saveSettings();
     syncFromGoogleSheets(true);
+  });
+  document.getElementById("btnCleanupSheets")?.addEventListener("click", () => {
+    settings.sheetsWebAppUrl = document.getElementById("setSheetsWebAppUrl").value.trim();
+    saveSettings();
+    cleanupGoogleSheets();
   });
 
   // Settings Modal
@@ -1250,10 +1359,37 @@
     tutaLoginDialog.showModal();
   });
 
-  document.getElementById("tutaLoginForm")?.addEventListener("submit", (e) => {
+  document.getElementById("tutaLoginForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const entered = tutaPinInput.value.trim();
-    if (entered === (settings.tutaPin || "1234")) {
+    let authorized = false;
+
+    // ตรวจสอบ PIN กับ Apps Script Server ก่อน (หากเชื่อมต่ออยู่และอัปเดต Code.gs แล้ว)
+    const url = (settings.sheetsWebAppUrl || "").trim();
+    if (url) {
+      try {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: "verify_pin", pin: entered }),
+        });
+        const data = await res.json();
+        if (typeof data.serverPinConfigured === "boolean") {
+          authorized = Boolean(data.ok);
+        } else {
+          // Fallback กรณี Apps Script ยังเป็นเวอร์ชันเก่าที่ยังไม่รองรับ verify_pin
+          authorized = entered === (settings.tutaPin || "1234");
+        }
+      } catch {
+        authorized = entered === (settings.tutaPin || "1234");
+      }
+    } else {
+      authorized = entered === (settings.tutaPin || "1234");
+    }
+
+    if (authorized) {
+      settings.tutaPin = entered;
+      saveSettings();
       isTuTaResponder = true;
       localStorage.setItem(ROLE_KEY, "true");
       tutaLoginDialog.close();

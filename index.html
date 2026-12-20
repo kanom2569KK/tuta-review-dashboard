@@ -352,7 +352,7 @@
           </label>
         </div>
         <label class="field">
-          <span>เปลี่ยนรหัส PIN ของ TuTa (สำหรับปลดล็อกสิทธิ์ผู้ตอบรีวิว)</span>
+          <span>เปลี่ยนรหัส PIN ของ TuTa (ตั้งให้ตรงกับ <code>TUTA_ADMIN_PIN</code> ใน Apps Script)</span>
           <input type="password" id="setTuTaPin" inputmode="numeric" placeholder="ค่าเริ่มต้น: 1234" autocomplete="off" />
         </label>
         <label class="confirm-checkbox">
@@ -370,6 +370,7 @@
           <div class="card-actions" style="margin-top:10px;">
             <button type="button" class="btn btn-success" id="btnTestSheetsSync">ซิงก์รีวิวจาก Google Sheets ทันที</button>
             <button type="button" class="btn btn-secondary" id="btnPullGmailNow">ดึงอีเมลรีวิวใหม่จาก Gmail เดี๋ยวนี้</button>
+            <button type="button" class="btn btn-ghost text-danger" id="btnCleanupSheets">ล้างข้อมูล Sample/ขยะ ใน Sheets</button>
           </div>
         </div>
         <div class="settings-divider"></div>

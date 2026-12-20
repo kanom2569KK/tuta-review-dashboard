@@ -42,7 +42,7 @@ function fetchNewReviewsFromGmail() {
       const html = msg.getBody() || "";
 
       // กรองเฉพาะอีเมลแจ้งเตือนรีวิวลูกค้าจริง (ข้ามอีเมลการตลาดของ Google)
-      const isMarketing = /รีวิวเพิ่มเติม ความน่าเชื่อถือมากขึ้น|ขอรีวิวเพิ่มจากลูกค้า/.test(plain);
+      const isMarketing = isMarketingEmail_(plain + " " + subject);
       const hasReviewLink = /business\.google\.com\/n\/\d+\/reviews/i.test(html + " " + plain);
       if (isMarketing || !hasReviewLink) {
         continue;
@@ -62,7 +62,7 @@ function fetchNewReviewsFromGmail() {
         "",
         "pending_approval",
         parsed.replyUrl,
-        "Gmail",
+        parsed.isDigest ? "Gmail (สรุปรวม)" : "Gmail",
         Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm"),
       ]);
 
@@ -90,6 +90,55 @@ function fetchNewReviewsFromGmail() {
 
   Logger.log("Daily sync completed. Gmail: " + addedCount + ", Facebook: " + fbAdded);
   return { added: addedCount + fbAdded, gmailAdded: addedCount, fbAdded: fbAdded };
+}
+
+/**
+ * 1.2) ล้างข้อมูล Sample, อีเมลการตลาด และ URL ดิบที่ค้างอยู่ใน Google Sheet
+ * สามารถกด Run จากหน้า Apps Script โดยตรง หรือเรียกจากปุ่มในแดชบอร์ดโหมด TuTa Admin
+ */
+function cleanupInvalidRows() {
+  const sheet = getReviewsSheet_();
+  const vals = sheet.getDataRange().getValues();
+  let removedSample = 0;
+  let removedMarketing = 0;
+  let cleanedTextCount = 0;
+
+  // ลบจากล่างขึ้นบนเพื่อไม่ให้เลขแถวเลื่อน
+  for (let i = vals.length - 1; i >= 1; i--) {
+    const row = vals[i];
+    const id = String(row[0] || "").trim();
+    const text = String(row[4] || "");
+    const source = String(row[9] || "").trim();
+
+    if (!id) continue;
+
+    if (source === "Sample" || /^rev-\d+$/i.test(id)) {
+      sheet.deleteRow(i + 1);
+      removedSample++;
+      continue;
+    }
+
+    if (isMarketingEmail_(text)) {
+      sheet.deleteRow(i + 1);
+      removedMarketing++;
+      continue;
+    }
+
+    const cleaned = cleanReviewText_(text);
+    if (cleaned !== text) {
+      sheet.getRange(i + 1, 5).setValue(cleaned);
+      cleanedTextCount++;
+    }
+  }
+
+  const summary = {
+    ok: true,
+    removedSample: removedSample,
+    removedMarketing: removedMarketing,
+    cleanedTextCount: cleanedTextCount,
+  };
+  Logger.log("cleanupInvalidRows result: " + JSON.stringify(summary));
+  return summary;
 }
 
 /**
@@ -213,9 +262,7 @@ function sendDailyLineSummary(newCount) {
     return { ok: false, reason: "missing_line_config" };
   }
 
-  const all = readAllReviews_().filter(
-    (r) => !/รีวิวเพิ่มเติม ความน่าเชื่อถือมากขึ้น/.test(r.text || "")
-  );
+  const all = readAllReviews_();
   const total = all.length;
   const pending = all.filter((r) => r.status === "pending_approval" || r.status === "unanswered").length;
   const avg = total
@@ -409,16 +456,34 @@ function kpiBox_(val, label, bg, valColor, lblColor) {
  */
 function doGet(e) {
   const action = (e && e.parameter && e.parameter.action) || "list";
+  const pin = (e && e.parameter && e.parameter.pin) || "";
+
   if (action === "sync") {
+    if (!verifyAdminPin_(pin)) {
+      return jsonResponse_({ ok: false, error: "Unauthorized: รหัส PIN ของ TuTa ไม่ถูกต้อง" });
+    }
     const syncResult = fetchNewReviewsFromGmail();
     return jsonResponse_({ ok: true, added: syncResult.added, reviews: readAllReviews_() });
   }
   if (action === "test_line") {
+    if (!verifyAdminPin_(pin)) {
+      return jsonResponse_({ ok: false, error: "Unauthorized: รหัส PIN ของ TuTa ไม่ถูกต้อง" });
+    }
     return jsonResponse_(testSendLineSummary());
   }
   if (action === "sync_fb") {
+    if (!verifyAdminPin_(pin)) {
+      return jsonResponse_({ ok: false, error: "Unauthorized: รหัส PIN ของ TuTa ไม่ถูกต้อง" });
+    }
     const fbRes = fetchNewFacebookComments();
     return jsonResponse_({ ok: fbRes.ok, added: fbRes.added || 0, error: fbRes.error || "" });
+  }
+  if (action === "cleanup") {
+    if (!verifyAdminPin_(pin)) {
+      return jsonResponse_({ ok: false, error: "Unauthorized: รหัส PIN ของ TuTa ไม่ถูกต้อง" });
+    }
+    const res = cleanupInvalidRows();
+    return jsonResponse_({ ...res, reviews: readAllReviews_() });
   }
   return jsonResponse_({ ok: true, reviews: readAllReviews_() });
 }
@@ -433,13 +498,14 @@ function doPost(e) {
     // กรณีเป็น LINE Webhook Event (เช่น เชิญบอทเข้ากลุ่ม "บ้านคุณอุดมแนวสุข (4)")
     if (Array.isArray(body.events)) {
       const props = PropertiesService.getScriptProperties();
+      const lockGroup = props.getProperty("LOCK_LINE_GROUP_ID") === "true";
       for (const ev of body.events) {
         const src = ev.source || {};
-        const groupId = src.groupId || src.roomId || src.userId;
-        if (groupId) {
+        // รับเฉพาะ groupId หรือ roomId เพื่อไม่ให้แชท 1-on-1 มาทับกลุ่มครอบครัว
+        const groupId = src.groupId || src.roomId;
+        if (groupId && !lockGroup) {
           props.setProperty("LINE_GROUP_ID", groupId);
           Logger.log("Captured LINE_GROUP_ID: " + groupId);
-          // ตอบกลับยืนยันในกลุ่มถ้ามี replyToken
           const token = props.getProperty("LINE_CHANNEL_ACCESS_TOKEN");
           if (token && ev.replyToken && (ev.type === "join" || (ev.type === "message" && /id|เริ่ม|เชื่อม/i.test((ev.message && ev.message.text) || "")))) {
             UrlFetchApp.fetch("https://api.line.me/v2/bot/message/reply", {
@@ -463,6 +529,25 @@ function doPost(e) {
       return jsonResponse_({ ok: true });
     }
 
+    // ตรวจสอบสิทธิ์ TuTa Admin PIN สำหรับคำสั่งแก้ไขข้อมูลทุกประเภท
+    if (body.action === "verify_pin") {
+      const valid = verifyAdminPin_(body.pin);
+      return jsonResponse_({
+        ok: valid,
+        serverPinConfigured: Boolean(getConfiguredAdminPin_()),
+        error: valid ? "" : "รหัส PIN ไม่ถูกต้อง",
+      });
+    }
+
+    if (!verifyAdminPin_(body.pin)) {
+      return jsonResponse_({ ok: false, error: "Unauthorized: รหัส PIN ของ TuTa ไม่ถูกต้อง" });
+    }
+
+    if (body.action === "cleanup_sheet") {
+      const res = cleanupInvalidRows();
+      return jsonResponse_({ ...res, reviews: readAllReviews_() });
+    }
+
     const sheet = getReviewsSheet_();
     const nowStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm");
 
@@ -483,7 +568,7 @@ function doPost(e) {
         body.timeLabel || nowStr,
         body.author || "ลูกค้า Google",
         Number(body.rating) || 5,
-        body.text || "",
+        cleanReviewText_(body.text || ""),
         body.agentDraft || "",
         body.finalReply || "",
         body.status || "replied",
@@ -497,16 +582,18 @@ function doPost(e) {
     if (body.action === "add_review") {
       const r = body.review || {};
       const newId = r.id || "dash-" + Date.now();
-      const draft = r.agentDraft || generateSafeDraft_(r.author || "ลูกค้า", Number(r.rating) || 5, r.text || "");
+      const cleanedText = cleanReviewText_(r.text || "");
+      const draft = r.agentDraft || generateSafeDraft_(r.author || "ลูกค้า", Number(r.rating) || 5, cleanedText);
+      const status = r.status || (draft ? "pending_approval" : "unanswered");
       sheet.appendRow([
         newId,
         r.timeLabel || nowStr,
         r.author || "ลูกค้า Google",
         Number(r.rating) || 5,
-        r.text || "",
+        cleanedText,
         draft,
         "",
-        "pending_approval",
+        status,
         r.replyUrl || "",
         "Dashboard",
         nowStr,
@@ -521,6 +608,35 @@ function doPost(e) {
 }
 
 /* ==================== Helpers ==================== */
+
+function getConfiguredAdminPin_() {
+  return String(PropertiesService.getScriptProperties().getProperty("TUTA_ADMIN_PIN") || "").trim();
+}
+
+function verifyAdminPin_(pin) {
+  const configured = getConfiguredAdminPin_();
+  // หากตั้งค่า TUTA_ADMIN_PIN ใน Script Properties แล้ว ต้องตรงกันเป๊ะ
+  // หากยังไม่ตั้งค่า ใช้ค่าเริ่มต้น "1234" เพื่อไม่ให้ระบบเดิมหยุดทำงาน
+  const expected = configured || "1234";
+  return String(pin || "").trim() === expected;
+}
+
+function isMarketingEmail_(text) {
+  return /รีวิวเพิ่มเติม ความน่าเชื่อถือมากขึ้น|ขอรีวิวเพิ่มจากลูกค้า|ให้ลูกค้าแชร์ความประทับใจ/.test(
+    String(text || "")
+  );
+}
+
+function cleanReviewText_(text) {
+  return String(text || "")
+    .replace(/<https?:\/\/[^>]*>?/gi, " ")
+    .replace(/https?:\/\/\S+/gi, " ")
+    .replace(/อ่านรีวิว/g, " ")
+    .replace(/ดูรีวิวทั้งหมด/g, " ")
+    .replace(/[<>]+/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
 
 function getReviewsSheet_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -548,12 +664,30 @@ function readAllReviews_() {
   const rows = [];
   for (let i = 1; i < vals.length; i++) {
     const r = vals[i];
-    if (!r[0]) continue;
+    const id = String(r[0] || "").trim();
+    if (!id) continue;
+
+    const rawText = String(r[4] || "");
+    const source = String(r[9] || "Sheets").trim();
+
+    // กรองข้อมูลตัวอย่างและอีเมลการตลาดออกเสมอ เพื่อให้ KPI แม่นยำ
+    if (source === "Sample" || /^rev-\d+$/i.test(id)) continue;
+    if (isMarketingEmail_(rawText)) continue;
+
     rows.push({
-      id: String(r[0]), timeLabel: String(r[1] || ""), author: String(r[2] || "ลูกค้า Google"),
-      rating: Number(r[3]) || 5, photos: 0, text: String(r[4] || ""), agentDraft: String(r[5] || ""),
-      finalReply: String(r[6] || ""), status: String(r[7] || "unanswered"), replyUrl: String(r[8] || ""),
-      source: String(r[9] || "Sheets"), repliedAt: String(r[10] || ""), replyMode: r[6] ? "agent" : null,
+      id: id,
+      timeLabel: String(r[1] || ""),
+      author: String(r[2] || "ลูกค้า Google"),
+      rating: Number(r[3]) || 5,
+      photos: 0,
+      text: cleanReviewText_(rawText),
+      agentDraft: String(r[5] || ""),
+      finalReply: String(r[6] || ""),
+      status: String(r[7] || "unanswered"),
+      replyUrl: String(r[8] || ""),
+      source: source,
+      repliedAt: String(r[10] || ""),
+      replyMode: r[6] ? "agent" : null,
     });
   }
   return rows.reverse();
@@ -562,21 +696,32 @@ function readAllReviews_() {
 function parseReviewEmail_(subject, plain, html) {
   let author = "ลูกค้า Google";
   const enMatch = subject.match(/^(.+?)\s+left a review/i);
-  const thMatch = subject.match(/^(.+?)\s*(?:เขียนรีวิว|ได้แสดงความคิดเห็น)/i);
+  const thMatch = subject.match(/^(.+?)\s*(?:เขียนรีวิว|ได้แสดงความคิดเห็น|ให้คะแนน)/i);
   if (enMatch) author = enMatch[1].trim();
   else if (thMatch) author = thMatch[1].trim();
 
+  const isDigest = /รีวิวธุรกิจของคุณเมื่อเร็วๆ นี้|recent reviews/i.test(plain + " " + subject);
+
   let rating = 5;
   const starCount = (plain.match(/★/g) || []).length;
-  const outOfMatch = plain.match(/([1-5])\s*(?:out of 5|\/\s*5|ดาว)/i);
-  if (starCount >= 1 && starCount <= 5) rating = starCount;
-  else if (outOfMatch) rating = Number(outOfMatch[1]);
+  if (isDigest) {
+    // อีเมลสรุปรวมหลายรีวิว: หาคะแนนดาวต่ำสุดที่ปรากฏ เพื่อไม่ให้พลาดรีวิว 1-3 ดาว
+    const foundStars = [];
+    const starRegex = /([1-5])\s*(?:ดาว|star)/gi;
+    let m;
+    while ((m = starRegex.exec(plain)) !== null) {
+      foundStars.push(Number(m[1]));
+    }
+    if (foundStars.length > 0) {
+      rating = Math.min.apply(null, foundStars);
+    }
+  } else {
+    const outOfMatch = plain.match(/([1-5])\s*(?:out of 5|\/\s*5|ดาว)/i);
+    if (starCount >= 1 && starCount <= 5) rating = starCount;
+    else if (outOfMatch) rating = Number(outOfMatch[1]);
+  }
 
-  const stripped = plain
-    .replace(/<https?:\/\/[^>]+>/g, " ")
-    .replace(/https?:\/\/\S+/g, " ")
-    .replace(/อ่านรีวิว/g, " ")
-    .replace(/ดูรีวิวทั้งหมด/g, " ");
+  const stripped = cleanReviewText_(plain);
   let text = "";
   const lines = stripped
     .split(/\r?\n/)
@@ -590,7 +735,7 @@ function parseReviewEmail_(subject, plain, html) {
   const linkMatch = (html || plain).match(/https:\/\/business\.google\.com\/[^\s"'<>]+|https:\/\/www\.google\.com\/maps\/reviews\/[^\s"'<>]+/i);
   if (linkMatch) replyUrl = linkMatch[0].replace(/&amp;/g, "&");
 
-  return { author, rating, text, replyUrl };
+  return { author, rating, text, replyUrl, isDigest };
 }
 
 function generateSafeDraft_(author, rating, text) {

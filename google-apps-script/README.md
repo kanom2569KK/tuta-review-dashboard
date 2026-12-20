@@ -24,6 +24,14 @@
 3. กด **Deploy** แล้วคัดลอก **Web app URL** (`https://script.google.com/macros/s/.../exec`)
 4. เปิดแดชบอร์ด **TUTAตอบรีวิว** (บนคอม หรือบน **E-Ink Reader Android**) → กด **ตั้งค่า E-Ink & Agent** → วาง **Apps Script Web App URL** → กด **ซิงก์กับ Google Sheets** ได้เลยครับ!
 
+## (สำคัญ) ตั้งรหัสผ่านฝั่ง Server (`TUTA_ADMIN_PIN`) เพื่อป้องกันคนนอกแก้ไขข้อมูล
+* ใน Apps Script ไปที่ **การตั้งค่าโปรเจกต์ (Project Settings) → Script Properties**
+* เพิ่มตัวแปร **`TUTA_ADMIN_PIN`** = รหัส PIN ส่วนตัวของ TuTa (แนะนำตั้งเป็นตัวเลข 6 หลักขึ้นไป ไม่ใช้ `1234`)
+* *(เสริม)* หากเชื่อมกลุ่ม LINE เรียบร้อยแล้ว สามารถเพิ่ม **`LOCK_LINE_GROUP_ID`** = `true` เพื่อล็อกไม่ให้แชทอื่นมาเปลี่ยนกลุ่มปลายทาง
+* กด **Deploy → Manage deployments → Edit → New version → Deploy**
+* หากต้องการล้างข้อมูลตัวอย่าง (`Sample`), อีเมลการตลาด และ URL ดิบที่ค้างอยู่ใน Sheet:
+  * กดรันฟังก์ชัน **`cleanupInvalidRows`** ใน Apps Script 1 ครั้ง หรือกดปุ่ม **"ล้างข้อมูล Sample/ขยะ ใน Sheets"** ในหน้าตั้งค่าของแดชบอร์ด (โหมด TuTa Admin)
+
 ## (เสริม) อยากให้ Gemini AI ร่างคำตอบเฉพาะเจาะจงยิ่งขึ้น
 * ใน Apps Script ไปที่ **การตั้งค่าโปรเจกต์ (Project Settings) → Script Properties**
 * เพิ่มตัวแปร `GEMINI_API_KEY` = คีย์จาก Google AI Studio (ฟรีเทียร์)

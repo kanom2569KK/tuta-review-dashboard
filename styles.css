@@ -370,6 +370,10 @@ body {
   color: var(--yellow);
 }
 
+.stat-card:nth-child(4) .text-danger {
+  color: var(--yellow);
+}
+
 .stat-label {
   font-size: 13px;
   font-weight: 700;
