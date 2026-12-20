@@ -73,10 +73,10 @@ function fetchNewReviewsFromGmail() {
 }
 
 /**
- * 2) ตั้งเวลาอัตโนมัติ (Time-driven Trigger) — รันทุก 1 ชั่วโมง ฟรี 100%
+ * 2) ตั้งเวลาอัตโนมัติ (Time-driven Trigger) — รันวันละ 1 ครั้ง เวลา 09:00 น. (ฟรี 100%)
  * กดปุ่ม Run ฟังก์ชันนี้เพียงครั้งเดียวในหน้า Apps Script Editor
  */
-function setupHourlyTrigger() {
+function setupDaily9amTrigger() {
   const existing = ScriptApp.getProjectTriggers();
   for (const t of existing) {
     if (t.getHandlerFunction() === "fetchNewReviewsFromGmail") {
@@ -85,9 +85,12 @@ function setupHourlyTrigger() {
   }
   ScriptApp.newTrigger("fetchNewReviewsFromGmail")
     .timeBased()
-    .everyHours(1)
+    .everyDays(1)
+    .atHour(9)
+    .nearMinute(0)
+    .inTimezone("Asia/Bangkok")
     .create();
-  Logger.log("ตั้งเวลาดึงรีวิวจาก Gmail ทุก 1 ชั่วโมงเรียบร้อยแล้ว!");
+  Logger.log("ตั้งเวลาดึงรีวิวจาก Gmail ทุกวัน เวลา 09:00 น. (Asia/Bangkok) เรียบร้อยแล้ว!");
 }
 
 /**
