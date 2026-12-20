@@ -502,7 +502,7 @@
       <article class="review-card ${cardExtraClass}" data-review-id="${r.id}">
         <div class="review-header">
           <div class="reviewer-info">
-            <div class="avatar">${escapeHtml(initial)}</div>
+            <div class="avatar avatar-basket">${BASKET_ICON_SVG}</div>
             <div>
               <div class="reviewer-name">${escapeHtml(r.author)}</div>
               <div class="reviewer-meta">${escapeHtml(r.timeLabel)}${photoBadge}</div>
@@ -551,7 +551,7 @@
     currentModalTone = settings.defaultTone;
     const risk = getRiskLevel(review);
 
-    document.getElementById("modalAvatar").textContent = (review.author || "?").charAt(0).toUpperCase();
+    document.getElementById("modalAvatar").innerHTML = BASKET_ICON_SVG;
     document.getElementById("modalAuthor").textContent = review.author;
     document.getElementById("modalMeta").textContent = `${review.rating} ดาว • ${review.timeLabel}${
       review.photos > 0 ? ` • ${review.photos} ภาพ` : ""
@@ -619,6 +619,16 @@
       return false;
     }
   }
+
+  // Minimalist Market Basket SVG Icon (CI Palette: #FFB823 / #2D4F2B / #FFF1CA)
+  const BASKET_ICON_SVG = `
+    <svg class="basket-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <path d="M5 10h14l-1.5 9.2a2 2 0 0 1-2 1.8H8.5a2 2 0 0 1-2-1.8L5 10Z" fill="#FFB823" stroke="#2D4F2B" stroke-width="2" stroke-linejoin="round"/>
+      <path d="M3 10h18" stroke="#2D4F2B" stroke-width="2" stroke-linecap="round"/>
+      <path d="M8.5 10 10.5 4.8a1.6 1.6 0 0 1 3 0L15.5 10" stroke="#2D4F2B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M9.5 13.5v4M12 13.5v4M14.5 13.5v4" stroke="#FFF1CA" stroke-width="1.6" stroke-linecap="round"/>
+    </svg>
+  `;
 
   function escapeHtml(str) {
     return String(str || "")
