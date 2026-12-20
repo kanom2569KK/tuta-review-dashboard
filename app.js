@@ -620,13 +620,20 @@
     }
   }
 
-  // Minimalist Market Basket SVG Icon (CI Palette: #FFB823 / #2D4F2B / #FFF1CA)
+  // Solid Minimalist Shopping Basket SVG Icon (exact silhouette requested)
   const BASKET_ICON_SVG = `
-    <svg class="basket-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-      <path d="M5 10h14l-1.5 9.2a2 2 0 0 1-2 1.8H8.5a2 2 0 0 1-2-1.8L5 10Z" fill="#FFB823" stroke="#2D4F2B" stroke-width="2" stroke-linejoin="round"/>
-      <path d="M3 10h18" stroke="#2D4F2B" stroke-width="2" stroke-linecap="round"/>
-      <path d="M8.5 10 10.5 4.8a1.6 1.6 0 0 1 3 0L15.5 10" stroke="#2D4F2B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M9.5 13.5v4M12 13.5v4M14.5 13.5v4" stroke="#FFF1CA" stroke-width="1.6" stroke-linecap="round"/>
+    <svg class="basket-icon" viewBox="0 0 64 64" width="26" height="26" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <!-- Angled handle with cutout halo -->
+      <path d="M29 29 L41 14" stroke="var(--basket-bg, #FFF1CA)" stroke-width="11" stroke-linecap="round"/>
+      <!-- Basket body -->
+      <path d="M11 26 H53 A4.5 4.5 0 0 1 57.5 30.5 A4.5 4.5 0 0 1 53.5 35 L50.5 52 A5 5 0 0 1 45.6 56 H18.4 A5 5 0 0 1 13.5 52 L10.5 35 A4.5 4.5 0 0 1 6.5 30.5 A4.5 4.5 0 0 1 11 26 Z" fill="var(--basket-fg, #2D4F2B)"/>
+      <!-- 3 vertical rounded cutouts -->
+      <rect x="20.5" y="36" width="5" height="15" rx="2.5" fill="var(--basket-bg, #FFF1CA)"/>
+      <rect x="29.5" y="36" width="5" height="15" rx="2.5" fill="var(--basket-bg, #FFF1CA)"/>
+      <rect x="38.5" y="36" width="5" height="15" rx="2.5" fill="var(--basket-bg, #FFF1CA)"/>
+      <!-- Handle cutout ring + solid handle -->
+      <path d="M29 29 L41 14" stroke="var(--basket-bg, #FFF1CA)" stroke-width="10.5" stroke-linecap="round"/>
+      <path d="M29 29 L41 14" stroke="var(--basket-fg, #2D4F2B)" stroke-width="6" stroke-linecap="round"/>
     </svg>
   `;
 
