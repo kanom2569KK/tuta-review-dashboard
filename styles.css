@@ -1,22 +1,32 @@
-/* TUTAตอบรีวิว — E-Ink Reader (Android) + Retro Window CI (Dark Green + Deep Yellow + White Text) */
+/* TUTAตอบรีวิว — E-Ink Reader (Android) + Exact Palette CI
+   Palette:
+   - Cream White:       #FFF1CA
+   - Golden Yellow:     #FFB823
+   - Sage Green:        #708A58
+   - Deep Forest Green: #2D4F2B
+*/
 :root,
 [data-theme="ci-green"],
 [data-theme="light"] {
-  --bg: #08241b;
-  --surface: #0f3a2c;
-  --surface-alt: #144a38;
-  --surface-yellow: #9e6b05;
-  --surface-yellow-deep: #855803;
-  --surface-yellow-bright: #b87e09;
-  --border: #d99b10;
-  --border-dark: #051811;
-  --shadow-color: #04150f;
+  --cream: #FFF1CA;
+  --yellow: #FFB823;
+  --sage: #708A58;
+  --forest: #2D4F2B;
 
-  --text: #ffffff;
-  --text-muted: #f1f5f9;
+  --bg: var(--cream);
+  --surface: var(--cream);
+  --surface-alt: var(--sage);
+  --surface-forest: var(--forest);
+  --surface-yellow: var(--yellow);
+  --border: var(--forest);
+  --shadow-color: var(--forest);
+
+  --text: var(--forest);
+  --text-on-dark: var(--cream);
+  --text-muted: var(--forest);
   --base-font-size: 16px;
 
-  --star: #facc15;
+  --star: var(--yellow);
   --radius: 10px;
   --hard-shadow: 4px 4px 0 var(--shadow-color);
   --hard-shadow-sm: 2px 2px 0 var(--shadow-color);
@@ -32,12 +42,12 @@
   --bg: #ffffff;
   --surface: #ffffff;
   --surface-alt: #ffffff;
+  --surface-forest: #000000;
   --surface-yellow: #000000;
-  --surface-yellow-deep: #000000;
-  --surface-yellow-bright: #000000;
   --border: #000000;
   --shadow-color: #000000;
   --text: #000000;
+  --text-on-dark: #ffffff;
   --text-muted: #111111;
   --star: #000000;
 }
@@ -64,19 +74,20 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Outer Retro Desktop Stage & Window Frame (CI Reference) */
+/* Outer Retro Desktop Stage & Window Frame */
 .desktop-stage {
-  padding: 20px;
+  padding: 18px;
   min-height: 100vh;
+  background: var(--sage);
 }
 
 .app-window {
   max-width: 1380px;
   margin: 0 auto;
-  background: var(--surface);
-  border: 2.5px solid var(--border);
-  border-radius: 18px;
-  box-shadow: 8px 8px 0 var(--shadow-color);
+  background: var(--cream);
+  border: 3px solid var(--forest);
+  border-radius: 16px;
+  box-shadow: 7px 7px 0 var(--forest);
   overflow: hidden;
 }
 
@@ -85,9 +96,9 @@ body {
   align-items: center;
   justify-content: space-between;
   padding: 10px 18px;
-  background: var(--surface-yellow);
-  border-bottom: 2.5px solid var(--border);
-  color: #ffffff;
+  background: var(--yellow);
+  border-bottom: 3px solid var(--forest);
+  color: var(--forest);
   font-weight: 700;
   font-size: 13.5px;
   letter-spacing: 0.02em;
@@ -103,8 +114,8 @@ body {
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  border: 2px solid #ffffff;
-  background: var(--surface);
+  border: 2px solid var(--forest);
+  background: var(--cream);
   display: inline-block;
 }
 
@@ -115,7 +126,7 @@ body {
   background: transparent;
   font-size: 15px;
   line-height: 1;
-  color: #ffffff;
+  color: var(--forest);
 }
 
 .window-controls {
@@ -123,6 +134,7 @@ body {
   gap: 10px;
   font-size: 13px;
   font-weight: 700;
+  color: var(--forest);
 }
 
 .app-shell {
@@ -131,14 +143,15 @@ body {
   min-height: calc(100vh - 90px);
 }
 
-/* Sidebar */
+/* Sidebar — Deep Forest Green (#2D4F2B) with Cream Text (#FFF1CA) */
 .sidebar {
-  background: #0b2e23;
-  border-right: 2.5px solid var(--border);
+  background: var(--forest);
+  border-right: 3px solid var(--forest);
   padding: 20px 16px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
+  color: var(--cream);
 }
 
 .brand {
@@ -146,19 +159,19 @@ body {
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  background: var(--surface-yellow);
-  border: 2px solid var(--border);
+  background: var(--yellow);
+  border: 2px solid var(--cream);
   border-radius: 12px;
-  box-shadow: var(--hard-shadow-sm);
+  box-shadow: 3px 3px 0 #1b311a;
 }
 
 .brand-logo {
   width: 40px;
   height: 40px;
   border-radius: 10px;
-  background: var(--surface);
-  border: 2px solid #ffffff;
-  color: #ffffff;
+  background: var(--forest);
+  border: 2px solid var(--forest);
+  color: var(--cream);
   font-weight: 700;
   font-size: 20px;
   display: grid;
@@ -169,13 +182,13 @@ body {
 .brand-text h1 {
   font-size: 17px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--forest);
 }
 
 .brand-text span {
   font-size: 12px;
-  color: #ffffff;
-  opacity: 0.92;
+  color: var(--forest);
+  font-weight: 600;
   display: block;
 }
 
@@ -190,31 +203,28 @@ body {
   align-items: center;
   gap: 10px;
   width: 100%;
+  min-height: 46px;
   padding: 10px 12px;
-  border: 2px solid transparent;
-  background: var(--surface);
-  color: #ffffff;
+  border: 2px solid var(--sage);
+  background: var(--sage);
+  color: var(--cream);
   border-radius: 10px;
   cursor: pointer;
   font-family: inherit;
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 700;
   text-align: left;
-  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
 }
 
 .nav-item:hover {
-  background: var(--surface-alt);
-  border-color: var(--border);
-  transform: translate(-1px, -1px);
-  box-shadow: 2px 2px 0 var(--shadow-color);
+  border-color: var(--cream);
 }
 
 .nav-item.active {
-  background: var(--surface-yellow);
-  color: #ffffff;
-  border-color: #ffffff;
-  box-shadow: var(--hard-shadow-sm);
+  background: var(--yellow);
+  color: var(--forest);
+  border-color: var(--cream);
+  box-shadow: 3px 3px 0 #1b311a;
 }
 
 .nav-item .badge {
@@ -223,22 +233,24 @@ body {
   font-weight: 700;
   padding: 2px 9px;
   border-radius: 999px;
-  background: #08241b;
-  color: #ffffff;
-  border: 1.5px solid var(--border);
+  background: var(--forest);
+  color: var(--cream);
+  border: 1.5px solid var(--cream);
 }
 
-.badge-warn { background: var(--surface-yellow-deep) !important; color: #ffffff !important; }
-.badge-accent { background: #14532d !important; color: #ffffff !important; }
-.badge-success { background: #166534 !important; color: #ffffff !important; }
+.nav-item.active .badge {
+  background: var(--forest);
+  color: var(--yellow);
+  border-color: var(--forest);
+}
 
 /* Retro Mini-Window Safety Card */
 .safety-card {
-  background: var(--surface-alt);
-  border: 2px solid var(--border);
+  background: var(--cream);
+  border: 2px solid var(--cream);
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: var(--hard-shadow-sm);
+  box-shadow: 3px 3px 0 #1b311a;
 }
 
 .mini-winbar {
@@ -246,28 +258,28 @@ body {
   justify-content: space-between;
   align-items: center;
   padding: 5px 10px;
-  background: var(--surface-yellow-deep);
-  border-bottom: 2px solid var(--border);
+  background: var(--yellow);
+  border-bottom: 2px solid var(--forest);
   font-size: 11px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--forest);
 }
 
 .safety-card-body {
   padding: 12px;
+  color: var(--forest);
 }
 
 .safety-title {
   font-size: 13px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--forest);
   margin-bottom: 4px;
 }
 
 .safety-desc {
   font-size: 12px;
-  color: #ffffff;
-  opacity: 0.92;
+  color: var(--forest);
 }
 
 .sidebar-footer {
@@ -277,11 +289,24 @@ body {
   gap: 8px;
 }
 
-/* Main Content */
+.sidebar-footer .btn-secondary {
+  background: var(--cream);
+  color: var(--forest);
+  border-color: var(--cream);
+}
+
+.sidebar-footer .btn-ghost {
+  background: transparent;
+  color: var(--cream);
+  border-color: var(--sage);
+}
+
+/* Main Content — Warm Cream (#FFF1CA) with Forest Text (#2D4F2B) */
 .main-content {
   padding: 24px 28px 44px;
   width: 100%;
-  background: var(--surface);
+  background: var(--cream);
+  color: var(--forest);
 }
 
 .topbar {
@@ -292,18 +317,18 @@ body {
   flex-wrap: wrap;
   margin-bottom: 20px;
   padding-bottom: 16px;
-  border-bottom: 2px dashed rgba(217, 155, 16, 0.55);
+  border-bottom: 2px dashed var(--sage);
 }
 
 .topbar h2 {
   font-size: 24px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--forest);
 }
 
 .subtitle {
   font-size: 14px;
-  color: var(--text-muted);
+  color: var(--forest);
   margin-top: 3px;
 }
 
@@ -313,7 +338,7 @@ body {
   flex-wrap: wrap;
 }
 
-/* KPI Stats — Retro Boxed Cards */
+/* KPI Stats — Alternating exact palette colors */
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -322,22 +347,32 @@ body {
 }
 
 .stat-card {
-  background: var(--surface-alt);
-  border: 2px solid var(--border);
+  border: 2.5px solid var(--forest);
   border-radius: var(--radius);
   padding: 15px 16px;
   box-shadow: var(--hard-shadow-sm);
-  position: relative;
+  background: var(--forest);
+  color: var(--cream);
 }
 
-.stat-card:nth-child(even) {
-  background: var(--surface-yellow-deep);
+.stat-card:nth-child(2) {
+  background: var(--yellow);
+  color: var(--forest);
+}
+
+.stat-card:nth-child(3) {
+  background: var(--sage);
+  color: var(--cream);
+}
+
+.stat-card:nth-child(4) {
+  background: var(--forest);
+  color: var(--yellow);
 }
 
 .stat-label {
   font-size: 13px;
-  color: #ffffff;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .stat-value-row {
@@ -351,18 +386,16 @@ body {
   font-size: 28px;
   font-weight: 700;
   line-height: 1.1;
-  color: #ffffff !important;
 }
 
 .stat-stars {
-  color: var(--star);
+  color: var(--yellow);
   font-size: 22px;
 }
 
 .stat-sub {
   font-size: 12px;
-  color: #ffffff;
-  opacity: 0.88;
+  opacity: 0.92;
 }
 
 /* Toolbar */
@@ -377,14 +410,6 @@ body {
   flex: 1;
   min-width: 240px;
   position: relative;
-}
-
-.search-icon {
-  position: absolute;
-  left: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 14px;
 }
 
 .search-box input[type="search"] {
@@ -406,27 +431,27 @@ input[type="password"],
 textarea {
   font-family: inherit;
   font-size: 14px;
-  color: #ffffff;
-  background: #0b2e23;
-  border: 2px solid var(--border);
+  color: var(--forest);
+  background: #ffffff;
+  border: 2px solid var(--forest);
   border-radius: 10px;
   padding: 9px 12px;
 }
 
 select option {
-  background: #0b2e23;
-  color: #ffffff;
+  background: var(--cream);
+  color: var(--forest);
 }
 
 ::placeholder {
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--sage);
 }
 
 textarea:focus,
 input:focus,
 select:focus {
-  outline: 2px solid #ffffff;
-  border-color: #facc15;
+  outline: 2px solid var(--yellow);
+  border-color: var(--forest);
 }
 
 /* Buttons — Crisp Retro Neo-Brutalist */
@@ -438,11 +463,10 @@ select:focus {
   min-height: 46px;
   padding: 10px 16px;
   border-radius: 10px;
-  border: 2px solid var(--border);
+  border: 2px solid var(--forest);
   font-family: inherit;
   font-size: 14.5px;
   font-weight: 700;
-  color: #ffffff;
   cursor: pointer;
   box-shadow: var(--hard-shadow-sm);
 }
@@ -455,41 +479,36 @@ select:focus {
 
 .btn-full { width: 100%; }
 
-.btn-primary {
-  background: var(--surface-yellow);
-  border-color: #ffffff;
-}
-.btn-primary:hover:not(:disabled) { background: var(--surface-yellow-bright); }
-
+.btn-primary,
 .btn-agent {
-  background: var(--surface-yellow-bright);
-  border-color: #ffffff;
+  background: var(--yellow);
+  color: var(--forest);
+  border-color: var(--forest);
 }
-.btn-agent:hover:not(:disabled) { background: #cc8d0d; }
 
 .btn-success {
-  background: #15803d;
-  border-color: #ffffff;
+  background: var(--forest);
+  color: var(--cream);
+  border-color: var(--forest);
 }
-.btn-success:hover:not(:disabled) { background: #166534; }
 
 .btn-secondary {
-  background: var(--surface-alt);
-  border-color: var(--border);
+  background: var(--sage);
+  color: var(--cream);
+  border-color: var(--forest);
 }
-.btn-secondary:hover:not(:disabled) { background: #195c46; }
 
 .btn-ghost {
-  background: transparent;
-  border-color: rgba(217, 155, 16, 0.65);
+  background: var(--cream);
+  color: var(--forest);
+  border-color: var(--forest);
   box-shadow: none;
 }
-.btn-ghost:hover:not(:disabled) { background: var(--surface-alt); }
 
 .btn-link {
   background: none;
   border: none;
-  color: #facc15;
+  color: var(--forest);
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
@@ -501,15 +520,15 @@ select:focus {
   width: 34px;
   height: 34px;
   border-radius: 8px;
-  border: 2px solid #ffffff;
-  background: var(--surface);
-  color: #ffffff;
+  border: 2px solid var(--forest);
+  background: var(--cream);
+  color: var(--forest);
   cursor: pointer;
   font-size: 15px;
   font-weight: 700;
 }
 
-/* Review Cards — Retro Window Style */
+/* Review Cards */
 .review-list {
   display: flex;
   flex-direction: column;
@@ -517,21 +536,23 @@ select:focus {
 }
 
 .review-card {
-  background: var(--surface-alt);
-  border: 2px solid var(--border);
+  background: #ffffff;
+  border: 2.5px solid var(--forest);
   border-radius: var(--radius);
   padding: 18px 20px;
   box-shadow: var(--hard-shadow);
+  color: var(--forest);
 }
 
 .review-card.pending-card {
-  border-color: #facc15;
-  background: #144d38;
+  border-color: var(--forest);
+  box-shadow: 5px 5px 0 var(--yellow);
 }
 
 .review-card.high-risk-card {
-  border-color: #fca5a5;
-  box-shadow: 5px 5px 0 #450a0a;
+  border-width: 3px;
+  border-color: var(--forest);
+  box-shadow: 5px 5px 0 var(--forest);
 }
 
 .review-header {
@@ -541,7 +562,7 @@ select:focus {
   gap: 12px;
   flex-wrap: wrap;
   padding-bottom: 10px;
-  border-bottom: 1.5px solid rgba(217, 155, 16, 0.45);
+  border-bottom: 2px solid var(--cream);
 }
 
 .reviewer-info {
@@ -554,9 +575,9 @@ select:focus {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: var(--surface-yellow);
-  border: 2px solid #ffffff;
-  color: #ffffff;
+  background: var(--yellow);
+  border: 2px solid var(--forest);
+  color: var(--forest);
   font-weight: 700;
   display: grid;
   place-items: center;
@@ -566,12 +587,13 @@ select:focus {
 .reviewer-name {
   font-weight: 700;
   font-size: 15px;
-  color: #ffffff;
+  color: var(--forest);
 }
 
 .reviewer-meta {
   font-size: 12.5px;
-  color: var(--text-muted);
+  color: var(--sage);
+  font-weight: 600;
 }
 
 .card-badges {
@@ -585,20 +607,20 @@ select:focus {
   font-weight: 700;
   padding: 4px 10px;
   border-radius: 999px;
-  border: 1.5px solid #ffffff;
-  color: #ffffff;
+  border: 1.5px solid var(--forest);
 }
 
-.pill-unanswered { background: var(--surface-yellow-deep); }
-.pill-pending { background: var(--surface-yellow-bright); }
-.pill-replied { background: #15803d; }
-.pill-risk-high { background: #991b1b; }
-.pill-risk-med { background: #855803; }
-.pill-risk-low { background: #166534; }
+.pill-unanswered { background: var(--cream); color: var(--forest); }
+.pill-pending { background: var(--yellow); color: var(--forest); }
+.pill-replied { background: var(--forest); color: var(--cream); }
+.pill-risk-high { background: var(--forest); color: var(--yellow); }
+.pill-risk-med { background: var(--yellow); color: var(--forest); }
+.pill-risk-low { background: var(--sage); color: var(--cream); }
 
 .review-stars {
-  color: var(--star);
-  font-size: 17px;
+  color: var(--yellow);
+  text-shadow: 0 0 1px var(--forest), 1px 1px 0 var(--forest);
+  font-size: 18px;
   margin: 10px 0 6px;
   letter-spacing: 1px;
 }
@@ -607,26 +629,28 @@ select:focus {
   font-size: 14.5px;
   margin-bottom: 14px;
   white-space: pre-wrap;
-  color: #ffffff;
+  color: var(--forest);
 }
 
 .review-body.empty-body {
-  color: var(--text-muted);
+  color: var(--sage);
   font-style: italic;
 }
 
 /* Draft / Reply Box inside Card */
 .reply-box {
-  background: #0b2e23;
-  border: 2px solid var(--border);
+  background: var(--cream);
+  border: 2px solid var(--forest);
   border-radius: 10px;
   padding: 12px 14px;
   margin-bottom: 12px;
+  color: var(--forest);
 }
 
 .reply-box.draft-box {
-  background: var(--surface-yellow-deep);
-  border-color: #ffffff;
+  background: var(--yellow);
+  border: 2px solid var(--forest);
+  color: var(--forest);
 }
 
 .reply-box-label {
@@ -635,20 +659,20 @@ select:focus {
   margin-bottom: 5px;
   display: flex;
   justify-content: space-between;
-  color: #ffffff;
+  color: var(--forest);
 }
 
 .reply-box-text {
   font-size: 14px;
   white-space: pre-wrap;
-  color: #ffffff;
+  color: var(--forest);
 }
 
 /* Inline Manual Editor */
 .manual-editor {
   margin-top: 12px;
   padding-top: 12px;
-  border-top: 2px dashed rgba(217, 155, 16, 0.55);
+  border-top: 2px dashed var(--sage);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -667,19 +691,18 @@ select:focus {
 
 .chip {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   padding: 5px 11px;
   border-radius: 999px;
-  border: 1.5px solid var(--border);
-  background: #0b2e23;
-  color: #ffffff;
+  border: 1.5px solid var(--forest);
+  background: var(--cream);
+  color: var(--forest);
   cursor: pointer;
   font-family: inherit;
 }
 
 .chip:hover {
-  background: var(--surface-yellow);
-  border-color: #ffffff;
+  background: var(--yellow);
 }
 
 .card-actions {
@@ -693,23 +716,23 @@ select:focus {
 .empty-state {
   text-align: center;
   padding: 56px 20px;
-  background: var(--surface-alt);
-  border: 2px dashed var(--border);
+  background: #ffffff;
+  border: 2px dashed var(--forest);
   border-radius: var(--radius);
-  color: #ffffff;
+  color: var(--forest);
 }
 
-/* Dialog / Modal — Retro Window Modal */
+/* Dialog / Modal */
 dialog.modal {
   margin: auto;
-  border: 2.5px solid var(--border);
+  border: 3px solid var(--forest);
   border-radius: 16px;
-  background: var(--surface);
-  color: #ffffff;
+  background: var(--cream);
+  color: var(--forest);
   width: min(560px, 94vw);
   max-height: 90vh;
   overflow: auto;
-  box-shadow: 8px 8px 0 var(--shadow-color);
+  box-shadow: 7px 7px 0 var(--forest);
   padding: 0;
 }
 
@@ -718,7 +741,7 @@ dialog.modal-lg {
 }
 
 dialog::backdrop {
-  background: rgba(4, 18, 13, 0.78);
+  background: rgba(45, 79, 43, 0.72);
 }
 
 .modal-header {
@@ -726,15 +749,15 @@ dialog::backdrop {
   justify-content: space-between;
   align-items: flex-start;
   padding: 16px 22px;
-  background: var(--surface-yellow);
-  border-bottom: 2.5px solid var(--border);
-  color: #ffffff;
+  background: var(--yellow);
+  border-bottom: 3px solid var(--forest);
+  color: var(--forest);
 }
 
 .modal-kicker {
   font-size: 12px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--forest);
   display: block;
   margin-bottom: 2px;
 }
@@ -749,8 +772,8 @@ dialog::backdrop {
   gap: 10px;
   flex-wrap: wrap;
   padding: 14px 22px;
-  border-top: 2px solid var(--border);
-  background: #0b2e23;
+  border-top: 2px solid var(--forest);
+  background: var(--sage);
 }
 
 .approval-grid {
@@ -763,12 +786,12 @@ dialog::backdrop {
 .approval-editor h4 {
   font-size: 14px;
   margin-bottom: 10px;
-  color: #ffffff;
+  color: var(--forest);
 }
 
 .source-card {
-  background: #0b2e23;
-  border: 2px solid var(--border);
+  background: #ffffff;
+  border: 2px solid var(--forest);
   border-radius: 12px;
   padding: 14px;
   margin-bottom: 14px;
@@ -782,15 +805,16 @@ dialog::backdrop {
 }
 
 .source-stars {
-  color: var(--star);
-  font-size: 16px;
+  color: var(--yellow);
+  text-shadow: 0 0 1px var(--forest), 1px 1px 0 var(--forest);
+  font-size: 17px;
   margin-bottom: 6px;
 }
 
 .source-text {
   font-size: 14px;
   white-space: pre-wrap;
-  color: #ffffff;
+  color: var(--forest);
 }
 
 .risk-banner {
@@ -799,13 +823,12 @@ dialog::backdrop {
   border-radius: 8px;
   font-size: 12.5px;
   font-weight: 700;
-  border: 1.5px solid #ffffff;
-  color: #ffffff;
+  border: 1.5px solid var(--forest);
 }
 
 .safety-checklist-box {
-  background: #0b2e23;
-  border: 2px solid var(--border);
+  background: #ffffff;
+  border: 2px solid var(--forest);
   border-radius: 12px;
   padding: 12px 14px;
 }
@@ -816,7 +839,7 @@ dialog::backdrop {
   flex-direction: column;
   gap: 6px;
   font-size: 12.5px;
-  color: #ffffff;
+  color: var(--forest);
 }
 
 .editor-header {
@@ -837,20 +860,19 @@ dialog::backdrop {
 .pill-btn {
   padding: 5px 10px;
   border-radius: 999px;
-  border: 1.5px solid var(--border);
-  background: #0b2e23;
-  color: #ffffff;
+  border: 1.5px solid var(--forest);
+  background: #ffffff;
+  color: var(--forest);
   font-family: inherit;
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 700;
   cursor: pointer;
 }
 
 .pill-btn.active,
 .pill-btn:hover {
-  border-color: #ffffff;
-  background: var(--surface-yellow);
-  color: #ffffff;
+  background: var(--yellow);
+  color: var(--forest);
 }
 
 .approval-editor textarea {
@@ -864,14 +886,14 @@ dialog::backdrop {
   justify-content: space-between;
   align-items: center;
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--forest);
   margin: 6px 0 12px;
 }
 
 .alert-danger {
-  background: #991b1b;
-  color: #ffffff;
-  border: 2px solid #fca5a5;
+  background: var(--forest);
+  color: var(--yellow);
+  border: 2px solid var(--yellow);
   border-radius: 10px;
   padding: 10px 12px;
   font-size: 13px;
@@ -886,7 +908,7 @@ dialog::backdrop {
   align-items: flex-start;
   gap: 8px;
   font-size: 13px;
-  color: #ffffff;
+  color: var(--forest);
   cursor: pointer;
   user-select: none;
 }
@@ -896,7 +918,7 @@ dialog::backdrop {
   width: 22px;
   height: 22px;
   flex-shrink: 0;
-  accent-color: var(--surface-yellow-bright);
+  accent-color: var(--forest);
 }
 
 .form-stack {
@@ -910,8 +932,8 @@ dialog::backdrop {
   flex-direction: column;
   gap: 6px;
   font-size: 13.5px;
-  font-weight: 600;
-  color: #ffffff;
+  font-weight: 700;
+  color: var(--forest);
 }
 
 .field-row {
@@ -922,8 +944,8 @@ dialog::backdrop {
 
 .field-hint {
   font-size: 12px;
-  font-weight: 400;
-  color: var(--text-muted);
+  font-weight: 500;
+  color: var(--forest);
 }
 
 .live-status-row {
@@ -934,8 +956,8 @@ dialog::backdrop {
 }
 
 .gbp-settings-box {
-  background: #0b2e23;
-  border: 2px solid var(--border);
+  background: #ffffff;
+  border: 2px solid var(--forest);
   border-radius: 10px;
   padding: 12px 14px;
 }
@@ -943,36 +965,25 @@ dialog::backdrop {
 .gbp-settings-title {
   font-size: 14px;
   font-weight: 700;
-  color: #ffffff;
+  color: var(--forest);
   margin-bottom: 4px;
-}
-
-[data-theme="eink-mono"] .gbp-settings-box {
-  background: #ffffff !important;
-  color: #000000 !important;
-  border-color: #000000 !important;
-}
-
-[data-theme="eink-mono"] .gbp-settings-title {
-  color: #000000 !important;
 }
 
 .settings-divider {
   height: 2px;
-  background: rgba(217, 155, 16, 0.45);
+  background: var(--sage);
 }
 
-.text-danger { color: #fecaca; }
-.stat-value.text-danger { color: #ffffff !important; }
+.text-danger { color: var(--forest); }
 
 /* Toast */
 .toast {
   position: fixed;
   right: 22px;
-  bottom: 22px;
-  background: var(--surface-yellow);
-  color: #ffffff;
-  border: 2px solid #ffffff;
+  bottom: 84px;
+  background: var(--forest);
+  color: var(--yellow);
+  border: 2px solid var(--yellow);
   padding: 12px 18px;
   border-radius: 12px;
   font-size: 13.5px;
@@ -981,7 +992,6 @@ dialog::backdrop {
   opacity: 0;
   transform: translateY(12px);
   pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
   z-index: 100;
 }
 
@@ -1000,12 +1010,20 @@ dialog::backdrop {
   grid-template-columns: 1fr auto 1fr;
   gap: 10px;
   padding: 10px 16px;
-  background: #0b2e23;
-  border-top: 2.5px solid var(--border);
+  background: var(--forest);
+  border-top: 3px solid var(--yellow);
   z-index: 90;
 }
 
+.eink-page-bar .btn-secondary {
+  background: var(--cream);
+  color: var(--forest);
+  border-color: var(--cream);
+}
+
 /* Monochrome E-Ink Overrides (Pure Black & White) */
+[data-theme="eink-mono"] .desktop-stage,
+[data-theme="eink-mono"] .app-window,
 [data-theme="eink-mono"] .sidebar,
 [data-theme="eink-mono"] .main-content,
 [data-theme="eink-mono"] .review-card,
@@ -1013,6 +1031,7 @@ dialog::backdrop {
 [data-theme="eink-mono"] .safety-card,
 [data-theme="eink-mono"] .source-card,
 [data-theme="eink-mono"] .safety-checklist-box,
+[data-theme="eink-mono"] .gbp-settings-box,
 [data-theme="eink-mono"] .reply-box,
 [data-theme="eink-mono"] .modal-footer,
 [data-theme="eink-mono"] .eink-page-bar,
@@ -1022,6 +1041,7 @@ dialog::backdrop {
   background: #ffffff !important;
   color: #000000 !important;
   border-color: #000000 !important;
+  box-shadow: none !important;
 }
 
 [data-theme="eink-mono"] .window-titlebar,
@@ -1043,31 +1063,18 @@ dialog::backdrop {
 [data-theme="eink-mono"] .chip,
 [data-theme="eink-mono"] .pill-btn,
 [data-theme="eink-mono"] .status-pill,
-[data-theme="eink-mono"] .badge,
-[data-theme="eink-mono"] .reviewer-name,
-[data-theme="eink-mono"] .reviewer-meta,
-[data-theme="eink-mono"] .review-body,
-[data-theme="eink-mono"] .reply-box-label,
-[data-theme="eink-mono"] .reply-box-text,
-[data-theme="eink-mono"] .topbar h2,
-[data-theme="eink-mono"] .subtitle,
-[data-theme="eink-mono"] .stat-label,
-[data-theme="eink-mono"] .stat-value,
-[data-theme="eink-mono"] .stat-sub,
-[data-theme="eink-mono"] .safety-title,
-[data-theme="eink-mono"] .safety-desc,
-[data-theme="eink-mono"] .field,
-[data-theme="eink-mono"] .confirm-checkbox,
-[data-theme="eink-mono"] .approval-source h4,
-[data-theme="eink-mono"] .approval-editor h4,
-[data-theme="eink-mono"] .source-text,
-[data-theme="eink-mono"] .safety-list,
-[data-theme="eink-mono"] .btn-link {
+[data-theme="eink-mono"] .badge {
+  background: #ffffff !important;
   color: #000000 !important;
   border-color: #000000 !important;
 }
 
-[data-theme="eink-mono"] .nav-item.active,
+[data-theme="eink-mono"] .review-stars,
+[data-theme="eink-mono"] .source-stars {
+  color: #000000 !important;
+  text-shadow: none !important;
+}
+
 [data-theme="eink-mono"] .brand h1,
 [data-theme="eink-mono"] .brand span,
 [data-theme="eink-mono"] .window-titlebar *,
@@ -1075,23 +1082,10 @@ dialog::backdrop {
   color: #ffffff !important;
 }
 
-[data-theme="eink-mono"] .nav-item {
-  background: #ffffff !important;
-}
-
-[data-theme="eink-mono"] .btn-secondary,
-[data-theme="eink-mono"] .btn-ghost,
-[data-theme="eink-mono"] .chip,
-[data-theme="eink-mono"] .pill-btn,
-[data-theme="eink-mono"] .status-pill,
-[data-theme="eink-mono"] .badge {
-  background: #ffffff !important;
-}
-
 @media (max-width: 960px) {
   .desktop-stage { padding: 8px; }
   .app-shell { grid-template-columns: 1fr; }
-  .sidebar { border-right: none; border-bottom: 2.5px solid var(--border); }
+  .sidebar { border-right: none; border-bottom: 3px solid var(--forest); }
   .stats-grid { grid-template-columns: repeat(2, 1fr); }
   .approval-grid { grid-template-columns: 1fr; }
   .main-content { padding: 16px 14px 36px; }
