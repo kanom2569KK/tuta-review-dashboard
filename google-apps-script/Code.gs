@@ -1,28 +1,30 @@
 /**
- * TUTAตอบรีวิว — Google Apps Script (100% Google Native, ฟรี 0 บาท)
- * ---------------------------------------------------------------
+ * TUTAตอบรีวิว — Google Apps Script (100% Google Native + LINE Flex Message, ฟรี 0 บาท)
+ * -----------------------------------------------------------------------------------
  * หน้าที่:
- * 1. อ่านอีเมลแจ้งเตือนรีวิวใหม่จาก Google Business Profile ใน Gmail อัตโนมัติ
- * 2. ดึงชื่อลูกค้า, คะแนนดาว, ข้อความรีวิว และลิงก์ตอบกลับ ลงแท็บ "Reviews" ใน Google Sheets
- * 3. ให้ Smart Agent (หรือ Gemini AI ถ้าใส่ GEMINI_API_KEY) ร่างคำตอบผ่านกฎความปลอดภัยธุรกิจรอไว้
+ * 1. อ่านอีเมลแจ้งเตือนรีวิวใหม่จาก Google Business Profile ใน Gmail อัตโนมัติ (ทุกวัน 09:00 น.)
+ * 2. ดึงคะแนนดาว และลิงก์ตอบกลับ ลงแท็บ "Reviews" ใน Google Sheets (กรองอีเมลการตลาดและตัด URL ออก)
+ * 3. ให้ Smart Agent (หรือ Gemini AI ถ้าใส่ GEMINI_API_KEY) ร่างคำตอบด้วย "คุณ ลูกค้า" รอตรวจ
  *    ** ห้ามส่งคำตอบอัตโนมัติ 100% — รอเจ้าของกด "ตกลง" ในแดชบอร์ด TUTAตอบรีวิว เสมอ **
- * 4. เปิด Web App Endpoint (doGet / doPost) ให้แดชบอร์ด TUTAตอบรีวิว ดึงและบันทึกคำตอบได้ทั้งบน PC และ E-Ink Reader
+ * 4. ส่งการ์ด LINE Flex Message (ใช้ภาพปกแผนที่ 3D Isometric) เข้ากลุ่ม "บ้านคุณอุดมแนวสุข (4)" ทุกวัน 09:00 น.
+ * 5. เปิด Web App Endpoint (doGet / doPost) ให้แดชบอร์ด และรับ LINE Webhook เพื่อเก็บ LINE_GROUP_ID อัตโนมัติ
  */
 
 const SHEET_NAME = "Reviews";
 const BUSINESS_NAME = "ตลาดอุดมสุขกบินทร์บุรี";
 const POLITE_WORD = "ครับ";
 const PROCESSED_LABEL = "TUTA_Review_Synced";
+const DASHBOARD_URL = "https://kanom2569kk.github.io/tuta-review-dashboard/";
+const SHEET_URL = "https://docs.google.com/spreadsheets/d/1kTW_fIQFCNnSFl_ROw86x2M7vVjWU0JF7ih0QABeP1s/edit";
+const HERO_MAP_URL = "https://kanom2569kk.github.io/tuta-review-dashboard/udomsuk-market-3d-map-v2.jpg";
 
 /**
- * 1) ดึงรีวิวใหม่จาก Gmail → ลง Google Sheets → ร่างคำตอบรอตรวจ
- * ตั้งให้รันอัตโนมัติได้ด้วยฟังก์ชัน setupHourlyTrigger()
+ * 1) ดึงรีวิวใหม่จาก Gmail → ลง Google Sheets → ร่างคำตอบรอตรวจ → ส่งสรุปเข้ากลุ่ม LINE
  */
 function fetchNewReviewsFromGmail() {
   const sheet = getReviewsSheet_();
   const existingIds = getExistingReviewIds_(sheet);
 
-  // ค้นหาอีเมลแจ้งเตือนรีวิวจาก Google Business Profile
   const query = '(from:google.com (subject:"review" OR subject:"รีวิว")) -label:' + PROCESSED_LABEL;
   const threads = GmailApp.search(query, 0, 25);
   const label = getOrCreateLabel_(PROCESSED_LABEL);
@@ -70,13 +72,19 @@ function fetchNewReviewsFromGmail() {
     thread.addLabel(label);
   }
 
+  // ส่งสรุป LINE Flex Message ประจำวัน (ถ้าตั้งค่า LINE_CHANNEL_ACCESS_TOKEN และ LINE_GROUP_ID ไว้แล้ว)
+  try {
+    sendDailyLineSummary(addedCount);
+  } catch (err) {
+    Logger.log("LINE send skipped/error: " + err);
+  }
+
   Logger.log("fetchNewReviewsFromGmail completed. Added: " + addedCount);
   return { added: addedCount };
 }
 
 /**
  * 2) ตั้งเวลาอัตโนมัติ (Time-driven Trigger) — รันวันละ 1 ครั้ง เวลา 09:00 น. (ฟรี 100%)
- * กดปุ่ม Run ฟังก์ชันนี้เพียงครั้งเดียวในหน้า Apps Script Editor
  */
 function setupDaily9amTrigger() {
   const existing = ScriptApp.getProjectTriggers();
@@ -92,28 +100,265 @@ function setupDaily9amTrigger() {
     .nearMinute(0)
     .inTimezone("Asia/Bangkok")
     .create();
-  Logger.log("ตั้งเวลาดึงรีวิวจาก Gmail ทุกวัน เวลา 09:00 น. (Asia/Bangkok) เรียบร้อยแล้ว!");
+  Logger.log("ตั้งเวลาดึงรีวิวและส่งสรุป LINE ทุกวัน เวลา 09:00 น. (Asia/Bangkok) เรียบร้อยแล้ว!");
 }
 
 /**
- * 3) Web App GET — ส่งรายการรีวิวทั้งหมดจาก Google Sheets ให้แดชบอร์ด TUTAตอบรีวิว
+ * 3) กด Run ฟังก์ชันนี้เพื่อทดสอบส่งการ์ด LINE Flex Message เข้ากลุ่มทันที
+ */
+function testSendLineSummary() {
+  return sendDailyLineSummary(0);
+}
+
+/**
+ * 4) ส่งการ์ด LINE Flex Message (แผนที่ 3D Isometric + KPI + ปุ่มกด 2 ปุ่ม)
+ */
+function sendDailyLineSummary(newCount) {
+  const props = PropertiesService.getScriptProperties();
+  const token = props.getProperty("LINE_CHANNEL_ACCESS_TOKEN");
+  const targetId = props.getProperty("LINE_GROUP_ID");
+
+  if (!token || !targetId) {
+    Logger.log("ยังไม่ได้ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN หรือ LINE_GROUP_ID ใน Script Properties");
+    return { ok: false, reason: "missing_line_config" };
+  }
+
+  const all = readAllReviews_().filter(
+    (r) => !/รีวิวเพิ่มเติม ความน่าเชื่อถือมากขึ้น/.test(r.text || "")
+  );
+  const total = all.length;
+  const pending = all.filter((r) => r.status === "pending_approval" || r.status === "unanswered").length;
+  const avg = total
+    ? (all.reduce((s, r) => s + (Number(r.rating) || 0), 0) / total).toFixed(1)
+    : "0.0";
+  const lowStar = all.filter((r) => r.rating <= 2 && r.status !== "replied").length;
+
+  const sample = all.find((r) => r.status !== "replied" && r.agentDraft) || all[0];
+  const draftPreview =
+    (sample && sample.agentDraft) ||
+    `ขอบคุณคุณ ลูกค้า มากๆ นะ${POLITE_WORD}สำหรับคะแนน 5 ดาว ดีใจที่แวะมาเดินเที่ยว${BUSINESS_NAME}`;
+
+  const dateThai = Utilities.formatDate(new Date(), "Asia/Bangkok", "dd/MM/yyyy");
+  const alertText =
+    lowStar > 0
+      ? `เตือน: มีรีวิว 1-2 ดาว ${lowStar} รายการ รอตรวจสอบ`
+      : "มีรีวิวรอตรวจและกดตกลงก่อนตอบ";
+
+  const flexBubble = {
+    type: "bubble",
+    size: "mega",
+    hero: {
+      type: "image",
+      url: HERO_MAP_URL,
+      size: "full",
+      aspectRatio: "16:9",
+      aspectMode: "cover",
+    },
+    body: {
+      type: "box",
+      layout: "vertical",
+      backgroundColor: "#FFF1CA",
+      paddingAll: "16px",
+      contents: [
+        {
+          type: "text",
+          text: `รายงานประจำวัน • ${dateThai} (09:00 น.)`,
+          size: "xs",
+          weight: "bold",
+          color: "#708A58",
+        },
+        {
+          type: "text",
+          text: BUSINESS_NAME,
+          size: "xl",
+          weight: "bold",
+          color: "#2D4F2B",
+          margin: "xs",
+        },
+        {
+          type: "text",
+          text: "สรุปรีวิวลูกค้า Google ประจำวัน",
+          size: "xs",
+          color: "#708A58",
+          margin: "none",
+        },
+        {
+          type: "box",
+          layout: "horizontal",
+          spacing: "sm",
+          margin: "md",
+          contents: [
+            kpiBox_(`${avg} ★`, "คะแนนเฉลี่ย", "#2D4F2B", "#FFB823", "#FFF1CA"),
+            kpiBox_(String(newCount || 0), "รีวิวใหม่", "#FFB823", "#2D4F2B", "#2D4F2B"),
+            kpiBox_(String(pending), "รออนุมัติ", "#708A58", "#FFF1CA", "#FFF1CA"),
+          ],
+        },
+        {
+          type: "text",
+          text: alertText,
+          size: "xs",
+          weight: "bold",
+          color: "#2D4F2B",
+          margin: "md",
+          wrap: true,
+        },
+        {
+          type: "box",
+          layout: "vertical",
+          backgroundColor: "#FFFFFF",
+          borderColor: "#2D4F2B",
+          borderWidth: "1px",
+          cornerRadius: "10px",
+          paddingAll: "10px",
+          margin: "sm",
+          contents: [
+            {
+              type: "text",
+              text: "ร่างคำตอบจาก Agent (รอตรวจก่อนส่ง)",
+              size: "xxs",
+              weight: "bold",
+              color: "#708A58",
+            },
+            {
+              type: "text",
+              text: draftPreview.slice(0, 140),
+              size: "xs",
+              color: "#2D4F2B",
+              wrap: true,
+              margin: "xs",
+            },
+          ],
+        },
+      ],
+    },
+    footer: {
+      type: "box",
+      layout: "vertical",
+      backgroundColor: "#FFF1CA",
+      spacing: "sm",
+      paddingAll: "14px",
+      paddingTop: "0px",
+      contents: [
+        {
+          type: "button",
+          style: "primary",
+          color: "#FFB823",
+          height: "sm",
+          action: {
+            type: "uri",
+            label: "เปิดตรวจ & กดตกลง",
+            uri: DASHBOARD_URL,
+          },
+        },
+        {
+          type: "button",
+          style: "primary",
+          color: "#2D4F2B",
+          height: "sm",
+          action: {
+            type: "uri",
+            label: "เปิด Google Sheets",
+            uri: SHEET_URL,
+          },
+        },
+      ],
+    },
+  };
+
+  const payload = {
+    to: targetId,
+    messages: [
+      {
+        type: "flex",
+        altText: `สรุปรีวิว ${BUSINESS_NAME} ประจำวัน (${dateThai})`,
+        contents: flexBubble,
+      },
+    ],
+  };
+
+  const res = UrlFetchApp.fetch("https://api.line.me/v2/bot/message/push", {
+    method: "post",
+    contentType: "application/json",
+    headers: { Authorization: "Bearer " + token },
+    payload: JSON.stringify(payload),
+    muteHttpExceptions: true,
+  });
+
+  Logger.log("LINE Push response (" + res.getResponseCode() + "): " + res.getContentText());
+  return { ok: res.getResponseCode() === 200, status: res.getResponseCode(), body: res.getContentText() };
+}
+
+function kpiBox_(val, label, bg, valColor, lblColor) {
+  return {
+    type: "box",
+    layout: "vertical",
+    backgroundColor: bg,
+    cornerRadius: "10px",
+    paddingAll: "8px",
+    flex: 1,
+    alignItems: "center",
+    contents: [
+      { type: "text", text: val, weight: "bold", size: "lg", color: valColor },
+      { type: "text", text: label, size: "xxs", weight: "bold", color: lblColor },
+    ],
+  };
+}
+
+/**
+ * 5) Web App GET — ส่งรายการรีวิวทั้งหมดจาก Google Sheets ให้แดชบอร์ด TUTAตอบรีวิว
  */
 function doGet(e) {
   const action = (e && e.parameter && e.parameter.action) || "list";
   if (action === "sync") {
     const syncResult = fetchNewReviewsFromGmail();
-    const list = readAllReviews_();
-    return jsonResponse_({ ok: true, added: syncResult.added, reviews: list });
+    return jsonResponse_({ ok: true, added: syncResult.added, reviews: readAllReviews_() });
+  }
+  if (action === "test_line") {
+    return jsonResponse_(testSendLineSummary());
   }
   return jsonResponse_({ ok: true, reviews: readAllReviews_() });
 }
 
 /**
- * 4) Web App POST — รับคำตอบที่เจ้าของกด "ตกลง" จากแดชบอร์ด TUTAตอบรีวิว มาบันทึกลง Google Sheets
+ * 6) Web App POST — รับทั้งคำตอบจากแดชบอร์ด AND LINE Webhook (จับ Group ID อัตโนมัติ!)
  */
 function doPost(e) {
   try {
     const body = JSON.parse((e && e.postData && e.postData.contents) || "{}");
+
+    // กรณีเป็น LINE Webhook Event (เช่น เชิญบอทเข้ากลุ่ม "บ้านคุณอุดมแนวสุข (4)")
+    if (Array.isArray(body.events)) {
+      const props = PropertiesService.getScriptProperties();
+      for (const ev of body.events) {
+        const src = ev.source || {};
+        const groupId = src.groupId || src.roomId || src.userId;
+        if (groupId) {
+          props.setProperty("LINE_GROUP_ID", groupId);
+          Logger.log("Captured LINE_GROUP_ID: " + groupId);
+          // ตอบกลับยืนยันในกลุ่มถ้ามี replyToken
+          const token = props.getProperty("LINE_CHANNEL_ACCESS_TOKEN");
+          if (token && ev.replyToken && (ev.type === "join" || (ev.type === "message" && /id|เริ่ม|เชื่อม/i.test((ev.message && ev.message.text) || "")))) {
+            UrlFetchApp.fetch("https://api.line.me/v2/bot/message/reply", {
+              method: "post",
+              contentType: "application/json",
+              headers: { Authorization: "Bearer " + token },
+              payload: JSON.stringify({
+                replyToken: ev.replyToken,
+                messages: [
+                  {
+                    type: "text",
+                    text: `เชื่อมต่อกลุ่มเรียบร้อยแล้วครับ!\nGroup ID: ${groupId}\nระบบจะส่งสรุปรีวิว ${BUSINESS_NAME} ทุกวันเวลา 09:00 น. ครับ`,
+                  },
+                ],
+              }),
+              muteHttpExceptions: true,
+            });
+          }
+        }
+      }
+      return jsonResponse_({ ok: true });
+    }
+
     const sheet = getReviewsSheet_();
     const nowStr = Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm");
 
@@ -122,14 +367,13 @@ function doPost(e) {
       const data = sheet.getDataRange().getValues();
       for (let i = 1; i < data.length; i++) {
         if (String(data[i][0]) === id) {
-          sheet.getRange(i + 1, 6).setValue(body.agentDraft || data[i][5]); // ร่างคำตอบ Agent
-          sheet.getRange(i + 1, 7).setValue(body.finalReply || "");          // คำตอบที่อนุมัติ
-          sheet.getRange(i + 1, 8).setValue(body.status || "replied");       // สถานะ
-          sheet.getRange(i + 1, 11).setValue(nowStr);                        // อัปเดตล่าสุด
+          sheet.getRange(i + 1, 6).setValue(body.agentDraft || data[i][5]);
+          sheet.getRange(i + 1, 7).setValue(body.finalReply || "");
+          sheet.getRange(i + 1, 8).setValue(body.status || "replied");
+          sheet.getRange(i + 1, 11).setValue(nowStr);
           return jsonResponse_({ ok: true, updated: id });
         }
       }
-      // ถ้ายังไม่มีแถว ให้เพิ่มใหม่
       sheet.appendRow([
         id || "dash-" + Date.now(),
         body.timeLabel || nowStr,
@@ -180,17 +424,8 @@ function getReviewsSheet_() {
   if (!sheet) {
     sheet = ss.insertSheet(SHEET_NAME);
     sheet.appendRow([
-      "ReviewID",
-      "เวลา",
-      "ชื่อลูกค้า",
-      "คะแนนดาว",
-      "ข้อความรีวิว",
-      "ร่างคำตอบ Agent",
-      "คำตอบที่อนุมัติ",
-      "สถานะ",
-      "ลิงก์รีวิว",
-      "แหล่งที่มา",
-      "อัปเดตล่าสุด",
+      "ReviewID", "เวลา", "ชื่อลูกค้า", "คะแนนดาว", "ข้อความรีวิว",
+      "ร่างคำตอบ Agent", "คำตอบที่อนุมัติ", "สถานะ", "ลิงก์รีวิว", "แหล่งที่มา", "อัปเดตล่าสุด",
     ]);
   }
   return sheet;
@@ -199,9 +434,7 @@ function getReviewsSheet_() {
 function getExistingReviewIds_(sheet) {
   const vals = sheet.getDataRange().getValues();
   const set = new Set();
-  for (let i = 1; i < vals.length; i++) {
-    if (vals[i][0]) set.add(String(vals[i][0]));
-  }
+  for (let i = 1; i < vals.length; i++) if (vals[i][0]) set.add(String(vals[i][0]));
   return set;
 }
 
@@ -213,40 +446,28 @@ function readAllReviews_() {
     const r = vals[i];
     if (!r[0]) continue;
     rows.push({
-      id: String(r[0]),
-      timeLabel: String(r[1] || ""),
-      author: String(r[2] || "ลูกค้า Google"),
-      rating: Number(r[3]) || 5,
-      photos: 0,
-      text: String(r[4] || ""),
-      agentDraft: String(r[5] || ""),
-      finalReply: String(r[6] || ""),
-      status: String(r[7] || "unanswered"),
-      replyUrl: String(r[8] || ""),
-      source: String(r[9] || "Sheets"),
-      repliedAt: String(r[10] || ""),
-      replyMode: r[6] ? "agent" : null,
+      id: String(r[0]), timeLabel: String(r[1] || ""), author: String(r[2] || "ลูกค้า Google"),
+      rating: Number(r[3]) || 5, photos: 0, text: String(r[4] || ""), agentDraft: String(r[5] || ""),
+      finalReply: String(r[6] || ""), status: String(r[7] || "unanswered"), replyUrl: String(r[8] || ""),
+      source: String(r[9] || "Sheets"), repliedAt: String(r[10] || ""), replyMode: r[6] ? "agent" : null,
     });
   }
-  return rows.reverse(); // ใหม่สุดขึ้นก่อน
+  return rows.reverse();
 }
 
 function parseReviewEmail_(subject, plain, html) {
-  // ชื่อลูกค้าจากหัวข้ออีเมล เช่น "BlueHunterX left a review for..." หรือ "คุณสมชาย เขียนรีวิว..."
   let author = "ลูกค้า Google";
   const enMatch = subject.match(/^(.+?)\s+left a review/i);
   const thMatch = subject.match(/^(.+?)\s*(?:เขียนรีวิว|ได้แสดงความคิดเห็น)/i);
   if (enMatch) author = enMatch[1].trim();
   else if (thMatch) author = thMatch[1].trim();
 
-  // คะแนนดาว (นับ ★ หรือหาตัวเลข x/5 หรือ x out of 5)
   let rating = 5;
   const starCount = (plain.match(/★/g) || []).length;
   const outOfMatch = plain.match(/([1-5])\s*(?:out of 5|\/\s*5|ดาว)/i);
   if (starCount >= 1 && starCount <= 5) rating = starCount;
   else if (outOfMatch) rating = Number(outOfMatch[1]);
 
-  // ข้อความรีวิว (ตัดลิงก์ <https://...> และ URL ทั้งหมดออก)
   const stripped = plain
     .replace(/<https?:\/\/[^>]+>/g, " ")
     .replace(/https?:\/\/\S+/g, " ")
@@ -261,7 +482,6 @@ function parseReviewEmail_(subject, plain, html) {
     text = lines.slice(0, 4).join(" ").replace(/\s{2,}/g, " ").trim().slice(0, 400);
   }
 
-  // ลิงก์กดเปิดไปตอบรีวิวบน Google โดยตรง
   let replyUrl = "";
   const linkMatch = (html || plain).match(/https:\/\/business\.google\.com\/[^\s"'<>]+|https:\/\/www\.google\.com\/maps\/reviews\/[^\s"'<>]+/i);
   if (linkMatch) replyUrl = linkMatch[0].replace(/&amp;/g, "&");
@@ -274,8 +494,7 @@ function generateSafeDraft_(author, rating, text) {
   if (apiKey) {
     try {
       const prompt = `คุณคือผู้ช่วยตอบรีวิวของ "${BUSINESS_NAME}"
-กฎความปลอดภัย: ห้ามโต้เถียง ห้ามกล่าวโทษลูกค้า ห้ามสัญญาคืนเงินโดยพลการ ลงท้ายด้วย "${POLITE_WORD}" ตอบเฉพาะข้อความพร้อมส่งเท่านั้น
-ลูกค้า: ${author}
+กฎความปลอดภัย: ห้ามโต้เถียง ห้ามกล่าวโทษลูกค้า ห้ามสัญญาคืนเงินโดยพลการ ไม่ต้องระบุชื่อลูกค้าให้ใช้ "คุณ ลูกค้า" ลงท้ายด้วย "${POLITE_WORD}" ตอบเฉพาะข้อความพร้อมส่งเท่านั้น
 คะแนน: ${rating} ดาว
 ข้อความรีวิว: ${text || "(ไม่มีข้อความ ให้เฉพาะดาว)"}`;
 
@@ -293,12 +512,9 @@ function generateSafeDraft_(author, rating, text) {
         const aiText = json.candidates && json.candidates[0] && json.candidates[0].content.parts[0].text;
         if (aiText && aiText.trim()) return aiText.trim();
       }
-    } catch (err) {
-      Logger.log("Gemini fallback: " + err);
-    }
+    } catch (err) {}
   }
 
-  // Fallback Smart Agent ในตัว (ฟรี 100% ไม่ต้องใช้ API Key)
   const name = "คุณ ลูกค้า";
   if (rating <= 2) {
     return `ทาง${BUSINESS_NAME}ต้องขออภัยเป็นอย่างสูงหาก${name}ไม่ได้รับความสะดวกในการมาใช้บริการครั้งนี้${POLITE_WORD} ทางทีมงานขอน้อมรับคำแนะนำไปแก้ไขปรับปรุงให้ดียิ่งขึ้น ขอบคุณที่แจ้งให้เราทราบนะ${POLITE_WORD}`;
