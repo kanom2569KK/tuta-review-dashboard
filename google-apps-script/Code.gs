@@ -299,7 +299,7 @@ function generateSafeDraft_(author, rating, text) {
   }
 
   // Fallback Smart Agent ในตัว (ฟรี 100% ไม่ต้องใช้ API Key)
-  const name = author ? "คุณ " + author : "คุณลูกค้า";
+  const name = "คุณ ลูกค้า";
   if (rating <= 2) {
     return `ทาง${BUSINESS_NAME}ต้องขออภัยเป็นอย่างสูงหาก${name}ไม่ได้รับความสะดวกในการมาใช้บริการครั้งนี้${POLITE_WORD} ทางทีมงานขอน้อมรับคำแนะนำไปแก้ไขปรับปรุงให้ดียิ่งขึ้น ขอบคุณที่แจ้งให้เราทราบนะ${POLITE_WORD}`;
   }
