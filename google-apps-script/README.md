@@ -1,0 +1,30 @@
+# วิธีติดตั้งระบบอัตโนมัติ Google 100% (Gmail → Google Sheets → TUTAตอบรีวิว)
+
+**ฟรี 0 บาทตลอดชีพ** ใช้บริการของ Google ล้วน ไม่ต้องง้อ Make.com และไม่ต้องรอ Google อนุมัติ GBP API ครับ
+
+## ขั้นที่ 1: เปิด Google Sheet ฐานข้อมูล
+* เปิดไฟล์ **`TUTAตอบรีวิว - ฐานข้อมูลรีวิว`** ในโฟลเดอร์ Google Drive `TUTAตอบรีวิว`
+  * ลิงก์: https://docs.google.com/spreadsheets/d/1kTW_fIQFCNnSFl_ROw86x2M7vVjWU0JF7ih0QABeP1s/edit
+
+## ขั้นที่ 2: วางโค้ด Google Apps Script
+1. ในหน้า Google Sheet กดเมนูด้านบน **ส่วนขยาย (Extensions) → Apps Script**
+2. ลบโค้ดเดิมทิ้งทั้งหมด แล้วคัดลอกโค้ดทั้งหมดจากไฟล์ `Code.gs` ไปวาง
+3. กด **บันทึก (Save)**
+
+## ขั้นที่ 3: ตั้งเวลาดึงรีวิวอัตโนมัติ (ทุก 1 ชั่วโมง)
+1. ในหน้า Apps Script เลือกฟังก์ชัน **`setupHourlyTrigger`** ด้านบน
+2. กดปุ่ม **Run (เรียกใช้)** → กดอนุญาตสิทธิ์เข้าถึง Gmail & Sheets ครั้งเดียว
+3. จากนี้ทุกชั่วโมงระบบจะเช็กอีเมลรีวิวใหม่ใน Gmail แล้วนำมาลง Google Sheet พร้อมร่างคำตอบรอคุณตรวจสอบอัตโนมัติ!
+
+## ขั้นที่ 4: เปิด Web App URL เพื่อเชื่อมกับแดชบอร์ด TUTAตอบรีวิว
+1. กดปุ่ม **ทำให้ใช้งานได้ (Deploy) → การทำให้ใช้งานได้รายการใหม่ (New deployment)**
+2. เลือกประเภทเป็น **เว็บแอป (Web app)**
+   * ดำเนินการในฐานะ (Execute as): **ฉัน (Me)**
+   * ผู้ที่มีสิทธิ์เข้าถึง (Who has access): **ทุกคน (Anyone)**
+3. กด **Deploy** แล้วคัดลอก **Web app URL** (`https://script.google.com/macros/s/.../exec`)
+4. เปิดแดชบอร์ด **TUTAตอบรีวิว** (บนคอม หรือบน **E-Ink Reader Android**) → กด **ตั้งค่า E-Ink & Agent** → วาง **Apps Script Web App URL** → กด **ซิงก์กับ Google Sheets** ได้เลยครับ!
+
+## (เสริม) อยากให้ Gemini AI ร่างคำตอบเฉพาะเจาะจงยิ่งขึ้น
+* ใน Apps Script ไปที่ **การตั้งค่าโปรเจกต์ (Project Settings) → Script Properties**
+* เพิ่มตัวแปร `GEMINI_API_KEY` = คีย์จาก Google AI Studio (ฟรีเทียร์)
+* ระบบจะใช้ Gemini ร่างคำตอบให้อัตโนมัติทันที (และถ้าไม่ใส่ก็จะใช้ Smart Agent ในตัวฟรี 100%)
