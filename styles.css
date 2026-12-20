@@ -917,6 +917,7 @@ dialog::backdrop {
 }
 
 .hidden { display: none !important; }
+body.role-readonly .admin-only { display: none !important; }
 
 .confirm-checkbox {
   display: flex;
