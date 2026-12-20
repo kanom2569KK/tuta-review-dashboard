@@ -812,10 +812,15 @@
       showToast("อนุมัติและส่งคำตอบขึ้น Google Business Profile จริงเรียบร้อยแล้ว");
     } else {
       const copied = await copyToClipboard(finalText);
+      if (review.replyUrl) {
+        window.open(review.replyUrl, "_blank", "noopener");
+      }
       showToast(
-        copied
-          ? "อนุมัติและคัดลอกคำตอบแล้ว นำไปวางใน Google Business Profile ได้เลย"
-          : "อนุมัติคำตอบเรียบร้อยแล้ว"
+        review.replyUrl
+          ? "คัดลอกคำตอบและเปิดหน้ารีวิว Google แล้ว กดวาง (Ctrl+V) ได้เลย"
+          : copied
+          ? "คัดลอกคำตอบลงคลิปบอร์ดแล้ว"
+          : "บันทึกคำตอบเรียบร้อยแล้ว"
       );
     }
   });
