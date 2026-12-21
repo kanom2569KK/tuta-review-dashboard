@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>คู่มือระบบ TUTAตอบรีวิว &amp; TUTABOT — ฉบับหนังสือเปิดหน้า</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --cream: #FFF1CA;
+      --paper: #FFFDF5;
+      --yellow: #FFB823;
+      --sage: #708A58;
+      --forest: #2D4F2B;
+      --forest-dark: #1d361c;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Noto Sans Thai", system-ui, sans-serif;
+      background: radial-gradient(circle at top, #7d9963 0%, #51683e 100%);
+      color: var(--forest);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 14px 22px;
+      overflow-x: hidden;
+    }
+
+    /* Top Control Bar */
+    .book-topbar {
+      width: min(1040px, 100%);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--forest);
+      color: var(--cream);
+      border: 2.5px solid var(--yellow);
+      border-radius: 14px;
+      padding: 10px 16px;
+      box-shadow: 4px 4px 0 var(--forest-dark);
+      margin-bottom: 16px;
+    }
+
+    .book-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .book-brand-badge {
+      background: var(--yellow);
+      color: var(--forest);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .topbar-btns {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .ctrl-btn {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 9px;
+      border: 2px solid var(--forest);
+      background: var(--cream);
+      color: var(--forest);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ctrl-btn:hover { background: var(--yellow); }
+    .ctrl-btn.active { background: var(--yellow); border-color: var(--cream); }
+    .ctrl-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* 3D Book Stage */
+    .book-stage {
+      width: min(1040px, 100%);
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      perspective: 2200px;
+      margin: 6px 0 16px;
+    }
+
+    .book {
+      position: relative;
+      width: min(980px, 96vw);
+      height: min(620px, 74vh);
+      min-height: 520px;
+      transform-style: preserve-3d;
+    }
+
+    /* Book spine / hardcover backing */
+    .book-cover-back {
+      position: absolute;
+      inset: -8px;
+      background: var(--forest-dark);
+      border: 3px solid var(--yellow);
+      border-radius: 16px;
+      box-shadow: 0 22px 45px rgba(15, 29, 14, 0.45);
+      pointer-events: none;
+    }
+
+    .book-spine {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 24px;
+      transform: translateX(-50%);
+      background: linear-gradient(90deg, rgba(45,79,43,0.22), rgba(45,79,43,0.06) 45%, rgba(0,0,0,0.2) 50%, rgba(45,79,43,0.05) 55%, rgba(45,79,43,0.18));
+      z-index: 50;
+      pointer-events: none;
+    }
+
+    /* Individual 3D Flippable Sheet (Front = Right page, Back = Left page) */
+    .sheet {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      width: 50%;
+      height: 100%;
+      transform-origin: left center;
+      transform-style: preserve-3d;
+      transition: transform 0.78s cubic-bezier(0.645, 0.045, 0.355, 1);
+      cursor: pointer;
+    }
+
+    .sheet.flipped {
+      transform: rotateY(-180deg);
+    }
+
+    .page-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      background: var(--paper);
+      border: 2px solid var(--forest);
+      padding: 24px 26px 42px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .page-front {
+      border-radius: 0 12px 12px 0;
+      border-left: 1px solid rgba(45, 79, 43, 0.3);
+      box-shadow: inset 12px 0 22px -12px rgba(45, 79, 43, 0.25);
+    }
+
+    .page-back {
+      transform: rotateY(180deg);
+      border-radius: 12px 0 0 12px;
+      border-right: 1px solid rgba(45, 79, 43, 0.3);
+      box-shadow: inset -12px 0 22px -12px rgba(45, 79, 43, 0.25);
+    }
+
+    /* Left static inside-cover when book is closed/opened */
+    .inside-left-base {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 50%;
+      height: 100%;
+      background: var(--forest);
+      border: 2px solid var(--forest);
+      border-radius: 12px 0 0 12px;
+      color: var(--cream);
+      padding: 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+    }
+
+    /* Page Footer Number */
+    .page-num {
+      position: absolute;
+      bottom: 12px;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--sage);
+    }
+    .page-front .page-num { right: 20px; }
+    .page-back .page-num { left: 20px; }
+
+    /* Cover Design */
+    .cover-face {
+      background: var(--forest) !important;
+      color: var(--cream) !important;
+      justify-content: space-between;
+      text-align: center;
+      padding: 24px 24px 28px;
+    }
+
+    .cover-kicker {
+      display: inline-block;
+      background: var(--yellow);
+      color: var(--forest);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin: 0 auto;
+    }
+
+    .cover-title {
+      font-size: 26px;
+      font-weight: 700;
+      line-height: 1.28;
+      color: var(--cream);
+    }
+
+    .cover-sub {
+      font-size: 13.5px;
+      color: var(--yellow);
+      font-weight: 600;
+    }
+
+    .cover-map {
+      width: 100%;
+      height: 220px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 3px solid var(--yellow);
+      box-shadow: 4px 4px 0 var(--forest-dark);
+    }
+
+    .cover-hint {
+      font-size: 12.5px;
+      background: rgba(255, 241, 202, 0.14);
+      border: 1.5px dashed var(--yellow);
+      padding: 8px 12px;
+      border-radius: 10px;
+      color: var(--cream);
+    }
+
+    /* Infographic Typography & Cards inside Pages */
+    .chapter-tag {
+      display: inline-block;
+      align-self: flex-start;
+      background: var(--yellow);
+      color: var(--forest);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1.5px solid var(--forest);
+    }
+
+    h2.page-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--forest);
+      border-bottom: 2.5px solid var(--yellow);
+      padding-bottom: 6px;
+    }
+
+    .info-card {
+      background: var(--cream);
+      border: 2px solid var(--forest);
+      border-radius: 12px;
+      padding: 12px 14px;
+      box-shadow: 3px 3px 0 var(--forest);
+    }
+
+    .info-card.dark {
+      background: var(--forest);
+      color: var(--cream);
+      box-shadow: 3px 3px 0 var(--yellow);
+    }
+
+    .info-card.yellow {
+      background: var(--yellow);
+      color: var(--forest);
+    }
+
+    .info-card h3 {
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .info-card p, .info-card li {
+      font-size: 12.8px;
+      line-height: 1.55;
+    }
+
+    .flow-diagram {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .flow-step {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #ffffff;
+      border: 2px solid var(--forest);
+      border-radius: 10px;
+      padding: 9px 12px;
+    }
+
+    .flow-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--forest);
+      color: var(--yellow);
+      font-weight: 700;
+      font-size: 14px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .flow-arrow {
+      text-align: center;
+      font-weight: 700;
+      color: var(--sage);
+      font-size: 14px;
+      line-height: 1;
+    }
+
+    .mini-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .code-box {
+      background: var(--forest);
+      color: var(--yellow);
+      font-family: Consolas, monospace;
+      font-size: 12.5px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1.5px solid var(--yellow);
+      margin-top: 6px;
+    }
+
+    .link-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .quick-link {
+      display: block;
+      background: var(--yellow);
+      color: var(--forest);
+      text-decoration: none;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 2px solid var(--forest);
+      box-shadow: 2px 2px 0 var(--forest);
+      text-align: center;
+    }
+
+    .quick-link.dark {
+      background: var(--forest);
+      color: var(--cream);
+    }
+
+    ul.clean-list {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12.8px;
+    }
+
+    /* Bottom Navigation Bar */
+    .book-bottombar {
+      width: min(720px, 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--cream);
+      border: 2.5px solid var(--forest);
+      border-radius: 14px;
+      padding: 10px 16px;
+      box-shadow: 4px 4px 0 var(--forest);
+    }
+
+    .page-indicator {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--forest);
+    }
+
+    /* Mobile Fallback (single page clean view with flip effect) */
+    @media (max-width: 780px) {
+      .book {
+        height: 560px;
+      }
+      .page-face { padding: 16px 14px 36px; }
+      .cover-title { font-size: 20px; }
+      h2.page-title { font-size: 16.5px; }
+      .mini-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Top Bar -->
+  <header class="book-topbar">
+    <div class="book-brand">
+      <span class="book-brand-badge">E-BOOK คู่มือ</span>
+      <span>TUTAตอบรีวิว &amp; TUTABOT — ตลาดอุดมสุขกบินทร์บุรี</span>
+    </div>
+    <div class="topbar-btns">
+      <button type="button" class="ctrl-btn active" id="btnSoundToggle">เสียงเปิดกระดาษ: เปิด</button>
+      <a class="ctrl-btn" href="index.html">เปิดแดชบอร์ด</a>
+    </div>
+  </header>
+
+  <!-- 3D Flipbook Stage -->
+  <main class="book-stage">
+    <div class="book" id="book" aria-label="คู่มือระบบแบบหนังสือเปิดหน้า">
+      <div class="book-cover-back"></div>
+      <div class="book-spine"></div>
+
+      <!-- Left base shown before cover flips -->
+      <div class="inside-left-base">
+        <div class="cover-kicker">UDOMSUK FAMILY SYSTEM</div>
+        <h2 style="font-size:22px;color:#FFF1CA;">คู่มือระบบธุรกิจครอบครัว</h2>
+        <p style="font-size:13.5px;opacity:0.9;">คุณพ่อนายก อุดม • พี่ Tum • TuTa • น้อง Puiky</p>
+        <p style="font-size:12.5px;color:#FFB823;">คลิกที่หน้าปกขวา หรือกดปุ่ม "หน้าถัดไป" เพื่อเปิดอ่านทีละหน้า</p>
+      </div>
+
+      <!-- SHEET 1: Front = Cover, Back = Page 1 -->
+      <div class="sheet" data-sheet="0">
+        <div class="page-face page-front cover-face">
+          <div class="cover-kicker">คู่มือฉบับสมบูรณ์ • ฟรี 100%</div>
+          <div>
+            <h1 class="cover-title">TUTAตอบรีวิว &amp; TUTABOT</h1>
+            <div class="cover-sub">ระบบจัดการรีวิว &amp; รายงาน LINE ประจำวัน<br />ตลาดอุดมสุขกบินทร์บุรี</div>
+          </div>
+          <img class="cover-map" src="udomsuk-market-3d-map-v2.jpg" alt="แผนที่ 3D Isometric ตลาดอุดมสุขกบินทร์บุรี" />
+          <div class="cover-hint">
+            คลิกหน้านี้ หรือกดลูกศรขวา (→) เพื่อเปิดหนังสือพร้อมเสียงกระดาษ
+          </div>
+        </div>
+
+        <div class="page-face page-back">
+          <span class="chapter-tag">บทที่ 1 • ภาพรวมระบบ</span>
+          <h2 class="page-title">สถาปัตยกรรมระบบ (ฟรี 0 บาทตลอดชีพ)</h2>
+          <div class="flow-diagram">
+            <div class="flow-step">
+              <div class="flow-num">1</div>
+              <div>
+                <strong>Gmail &amp; Facebook Page</strong>
+                <p style="font-size:12px;">รับแจ้งเตือนรีวิวใหม่จาก Google และคอมเมนต์จากเพจตลาดสด</p>
+              </div>
+            </div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-step">
+              <div class="flow-num">2</div>
+              <div>
+                <strong>Google Apps Script (09:00 น. ทุกวัน)</strong>
+                <p style="font-size:12px;">ดึงข้อมูลลง Google Sheets + ให้ Smart Agent ร่างคำตอบผ่านกฎความปลอดภัย</p>
+              </div>
+            </div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-step">
+              <div class="flow-num">3</div>
+              <div>
+                <strong>TUTABOT ส่งการ์ดเข้ากลุ่ม LINE</strong>
+                <p style="font-size:12px;">ส่งสรุปรายวันพร้อมภาพปกแผนที่ 3D เข้ากลุ่ม "บ้านคุณอุดมแนวสุข (5)"</p>
+              </div>
+            </div>
+            <div class="flow-arrow">↓</div>
+            <div class="flow-step">
+              <div class="flow-num">4</div>
+              <div>
+                <strong>TuTa ตรวจสอบ &amp; กดตกลง</strong>
+                <p style="font-size:12px;">เปิดแดชบอร์ด แก้ไข/กดตกลง → คัดลอก + เปิดหน้ารีวิวจริงทันที</p>
+              </div>
+            </div>
+          </div>
+          <span class="page-num">หน้า 1</span>
+        </div>
+      </div>
+
+      <!-- SHEET 2: Front = Page 2, Back = Page 3 -->
+      <div class="sheet" data-sheet="1">
+        <div class="page-face page-front">
+          <span class="chapter-tag">บทที่ 2 • กฎความปลอดภัย &amp; สิทธิ์ครอบครัว</span>
+          <h2 class="page-title">ใครทำอะไรได้บ้างในกลุ่มครอบครัว</h2>
+          <div class="info-card yellow">
+            <h3>ผู้มีสิทธิ์ตอบและแก้ไข: TuTa เท่านั้น (ADMIN)</h3>
+            <ul class="clean-list">
+              <li>ปลดล็อกด้วยรหัส PIN ส่วนตัว (ตรวจฝั่ง Server ปลอดภัย 100%)</li>
+              <li>ร่างคำตอบด้วย Agent, แก้ไขข้อความ, กดตกลงและเปิดลิงก์ตอบจริง</li>
+              <li>ตั้งค่าระบบและล้างข้อมูลขยะใน Google Sheets</li>
+            </ul>
+          </div>
+          <div class="info-card">
+            <h3>โหมดดูรายงานเท่านั้น (VIEW ONLY)</h3>
+            <p><strong>คุณพ่อนายก อุดม • พี่ Tum • น้อง Puiky</strong></p>
+            <ul class="clean-list" style="margin-top:4px;">
+              <li>เปิดดูคะแนนเฉลี่ย, รีวิวทั้งหมด และสถานะการตอบได้ทันทีจาก LINE</li>
+              <li>ซ่อนปุ่มตอบและปุ่มแก้ไขทั้งหมด ป้องกันการกดพลาด 100%</li>
+            </ul>
+          </div>
+          <div class="info-card dark">
+            <h3>กฎเหล็กป้องกันผลเสียต่อธุรกิจ</h3>
+            <p>ระบบ <strong>ไม่มี Auto-Post</strong> เด็ดขาด ตรวจจับคำต้องห้ามอัตโนมัติ (ห้ามโต้เถียง ห้ามโทษลูกค้า ห้ามสัญญาคืนเงิน) และใช้คำเรียก <strong>"คุณ ลูกค้า"</strong> แทนชื่อเพื่อความสุภาพ</p>
+          </div>
+          <span class="page-num">หน้า 2</span>
+        </div>
+
+        <div class="page-face page-back">
+          <span class="chapter-tag">บทที่ 3 • การใช้งานประจำวัน</span>
+          <h2 class="page-title">4 ขั้นตอนทำงานตอนเช้า (วันละ 1 ครั้ง)</h2>
+          <div class="mini-grid">
+            <div class="info-card">
+              <h3>1. รับการ์ด 09:00 น.</h3>
+              <p>TUTABOT ส่งสรุปคะแนนดาวและรีวิวใหม่เข้ากลุ่ม <strong>บ้านคุณอุดมแนวสุข (5)</strong> อัตโนมัติ (เงียบ ไม่รบกวนแชท)</p>
+            </div>
+            <div class="info-card yellow">
+              <h3>2. กด "เปิดตรวจ &amp; กดตกลง"</h3>
+              <p>เปิดแดชบอร์ดบนมือถือ, คอม หรือ <strong>E-Ink Reader Android</strong> แล้วเข้าสู่โหมด TuTa</p>
+            </div>
+            <div class="info-card">
+              <h3>3. ตรวจ/แก้คำตอบ Agent</h3>
+              <p>เลือกโทนเสียง (อบอุ่น / กระชับ / ทางการ) หรือพิมพ์เอง แล้วติ๊กยืนยันความปลอดภัย</p>
+            </div>
+            <div class="info-card dark">
+              <h3>4. คลิกเดียวจบ!</h3>
+              <p>กด <strong>"ตกลงและคัดลอกคำตอบ"</strong> ระบบจะบันทึกลง Sheets + คัดลอก + เปิดหน้ารีวิว Google ให้วางส่งทันที</p>
+            </div>
+          </div>
+          <div class="info-card" style="margin-top:4px;">
+            <h3>ทิปส์สำหรับ E-Ink Reader (Android)</h3>
+            <p>กดปุ่ม <strong>สลับจอ Color E-Ink / ขาว-ดำ</strong> และใช้แถบปุ่ม <strong>หน้าก่อนหน้า / บนสุด / หน้าถัดไป</strong> ด้านล่างเพื่อลดการไถจอและกันภาพค้าง (Ghosting)</p>
+          </div>
+          <span class="page-num">หน้า 3</span>
+        </div>
+      </div>
+
+      <!-- SHEET 3: Front = Page 4, Back = Page 5 -->
+      <div class="sheet" data-sheet="2">
+        <div class="page-face page-front">
+          <span class="chapter-tag">บทที่ 4 • ทำงานหลายเครื่อง (ฟรี 100%)</span>
+          <h2 class="page-title">แก้งานจากที่ไหนก็เหมือนคอมเครื่องเดียวกัน</h2>
+          <div class="info-card yellow">
+            <h3>บนคอมที่ใช้ประจำ (บ้าน / ที่ทำงาน / โน้ตบุ๊ก)</h3>
+            <p>ใช้ <strong>GitHub</strong> เป็นศูนย์กลางเดียว จำแค่ 2 คำสั่ง 1 คลิก:</p>
+            <div class="code-box">ก่อนเริ่มงาน: .\sync-start.ps1</div>
+            <div class="code-box">หลังจบงาน:   .\sync-save.ps1</div>
+          </div>
+          <div class="info-card">
+            <h3>บนคอมเครื่องอื่น / แท็บเล็ต (ไม่ต้องลงโปรแกรม!)</h3>
+            <ul class="clean-list">
+              <li>เปิดหน้า GitHub โปรเจกต์แล้วกดปุ่ม <strong>"." (จุด)</strong> → เปิด VS Code บนเบราว์เซอร์ (<strong>github.dev</strong>) ฟรีไม่จำกัด</li>
+              <li>หรือกด <strong>Code → Codespaces</strong> (ฟรี 60 ชม./เดือน) มี Node.js + clasp พร้อมรันทันที</li>
+            </ul>
+          </div>
+          <div class="info-card dark">
+            <h3>กฎกันไฟล์ชนกัน</h3>
+            <p>เก็บ <strong>โค้ดทั้งหมดที่ GitHub ที่เดียว</strong> — ส่วน Google Sheets เป็นฐานข้อมูลกลางเดียว และไฟล์ลับ (Token / PIN) ถูกกันไว้ใน <code>.gitignore</code> ปลอดภัย 100%</p>
+          </div>
+          <span class="page-num">หน้า 4</span>
+        </div>
+
+        <div class="page-face page-back">
+          <span class="chapter-tag">บทที่ 5 • แผนต่อยอดธุรกิจครอบครัว</span>
+          <h2 class="page-title">ขยายสู่ทุกธุรกิจในเครืออุดมสุข</h2>
+          <div class="info-card yellow">
+            <h3>1. เชื่อมเพจ Facebook ตลาดสด (พร้อมโค้ดแล้ว!)</h3>
+            <p>ดึงคอมเมนต์ใต้โพสต์จริงผ่าน Meta Graph API (ฟรี) พร้อมระบบจับคำว่า <strong>"เช่า / แผง / ล็อค / ว่าง"</strong> เพื่อติดป้าย <strong>สนใจเช่าแผง!</strong> ให้ TuTa ปิดการขายได้ทันที</p>
+          </div>
+          <div class="info-card">
+            <h3>2. ขยายครอบคลุมทุกธุรกิจของที่บ้าน</h3>
+            <ul class="clean-list">
+              <li><strong>ตลาดสดให้เช่า:</strong> รีวิว + คอมเมนต์เช่าแผง + ยอดเก็บค่าเช่า</li>
+              <li><strong>โรงแรม &amp; อพาร์ทเม้นต์:</strong> เตือนด่วนรีวิว 1-2 ดาว + รายงานห้องว่าง</li>
+              <li><strong>ห้องเช่ารายเดือน &amp; อสังหาฯ:</strong> QR แจ้งซ่อมผู้เช่าเด้งเข้า LINE</li>
+            </ul>
+          </div>
+          <div class="info-card dark">
+            <h3>3. แผนที่ 3D Isometric ประจำเครือ</h3>
+            <p>ต่อยอดภาพแผนที่ 3D สไตล์เดียวกันให้ครบทั้ง ตลาดสด, โรงแรม และอพาร์ทเม้นต์ สำหรับทำการตลาดและโปรโมตออนไลน์</p>
+          </div>
+          <span class="page-num">หน้า 5</span>
+        </div>
+      </div>
+
+      <!-- SHEET 4: Front = Page 6 (Quick Links), Back = Back Cover -->
+      <div class="sheet" data-sheet="3">
+        <div class="page-face page-front">
+          <span class="chapter-tag">บทที่ 6 • ศูนย์รวมลิงก์ด่วน</span>
+          <h2 class="page-title">คลิกเปิดใช้งานระบบทั้งหมดได้ทันที</h2>
+          <div class="link-list">
+            <a class="quick-link" href="https://kanom2569kk.github.io/tuta-review-dashboard/" target="_blank" rel="noopener">
+              เปิดแดชบอร์ด TUTAตอบรีวิว (ออนไลน์ / มือถือ / E-Ink)
+            </a>
+            <a class="quick-link dark" href="https://docs.google.com/spreadsheets/d/1kTW_fIQFCNnSFl_ROw86x2M7vVjWU0JF7ih0QABeP1s/edit" target="_blank" rel="noopener">
+              เปิดฐานข้อมูล Google Sheets (TUTAตอบรีวิว)
+            </a>
+            <a class="quick-link" href="https://drive.google.com/drive/folders/11rPnEmkm8AZTi6J2b5D5-NzHOFc7AYNL" target="_blank" rel="noopener">
+              เปิดโฟลเดอร์ Google Drive (TUTAตอบรีวิว)
+            </a>
+            <a class="quick-link dark" href="https://github.com/kanom2569KK/tuta-review-dashboard" target="_blank" rel="noopener">
+              เปิด GitHub Repository (กดปุ่ม . เพื่อแก้โค้ดออนไลน์)
+            </a>
+            <a class="quick-link" href="line-preview.html" target="_blank" rel="noopener">
+              ดูตัวอย่างการ์ด LINE Flex Message
+            </a>
+          </div>
+          <div class="info-card" style="margin-top:auto;">
+            <h3>ข้อมูลบัญชี LINE Bot</h3>
+            <p><strong>ชื่อบอท:</strong> TUTABOT (<code>@083cwkqs</code>) • ส่งอัตโนมัติทุกวัน <strong>09:00 น.</strong> เข้ากลุ่ม <strong>บ้านคุณอุดมแนวสุข (5)</strong> (ล็อกกลุ่มอัตโนมัติแล้ว)</p>
+          </div>
+          <span class="page-num">หน้า 6</span>
+        </div>
+
+        <div class="page-face page-back cover-face" style="justify-content:center;gap:18px;">
+          <div class="cover-kicker">จบเล่ม • ขอบคุณครับ</div>
+          <h2 class="cover-title">ตลาดอุดมสุขกบินทร์บุรี</h2>
+          <p class="cover-sub">ระบบจัดการรีวิวและรายงานการตลาดครอบครัว<br />พัฒนาด้วย Google Native + LINE + GitHub (ฟรี 100%)</p>
+          <button type="button" class="ctrl-btn" id="btnBackToCover" style="margin:8px auto 0;">กลับไปหน้าปก</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Bottom Pagination Controls -->
+  <footer class="book-bottombar">
+    <button type="button" class="ctrl-btn" id="btnPrevPage">← หน้าก่อนหน้า</button>
+    <div class="page-indicator" id="pageIndicator">หน้าปก (0 / 4)</div>
+    <button type="button" class="ctrl-btn active" id="btnNextPage">หน้าถัดไป →</button>
+  </footer>
+
+  <script>
+    (() => {
+      const sheets = Array.from(document.querySelectorAll(".sheet"));
+      const totalSheets = sheets.length;
+      let currentSheet = 0; // 0 = closed cover, totalSheets = back cover
+      let soundEnabled = true;
+      let audioCtx = null;
+
+      // Realistic synthesized paper page-flip sound (Web Audio API — 0 external files!)
+      function playPaperTurnSound(reverse = false) {
+        if (!soundEnabled) return;
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          if (!audioCtx) audioCtx = new AudioContextClass();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+
+          const now = audioCtx.currentTime;
+          const duration = 0.28;
+          const sampleRate = audioCtx.sampleRate;
+          const bufferSize = Math.floor(sampleRate * duration);
+          const buffer = audioCtx.createBuffer(1, bufferSize, sampleRate);
+          const data = buffer.getChannelData(0);
+
+          // Pink-ish noise shaped like crisp paper fiber sliding
+          let b0 = 0, b1 = 0, b2 = 0;
+          for (let i = 0; i < bufferSize; i++) {
+            const white = Math.random() * 2 - 1;
+            b0 = 0.997 * b0 + white * 0.029;
+            b1 = 0.985 * b1 + white * 0.032;
+            b2 = 0.950 * b2 + white * 0.048;
+            const env = Math.sin((i / bufferSize) * Math.PI); // smooth paper swoosh envelope
+            data[i] = (b0 + b1 + b2 + white * 0.14) * env * 0.85;
+          }
+
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = buffer;
+
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = "bandpass";
+          filter.Q.value = 1.6;
+          if (reverse) {
+            filter.frequency.setValueAtTime(1900, now);
+            filter.frequency.exponentialRampToValueAtTime(900, now + duration);
+          } else {
+            filter.frequency.setValueAtTime(950, now);
+            filter.frequency.exponentialRampToValueAtTime(2400, now + duration * 0.55);
+            filter.frequency.exponentialRampToValueAtTime(750, now + duration);
+          }
+
+          const gain = audioCtx.createGain();
+          gain.gain.setValueAtTime(0.01, now);
+          gain.gain.linearRampToValueAtTime(0.38, now + 0.06);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          noise.connect(filter);
+          filter.connect(gain);
+          gain.connect(audioCtx.destination);
+          noise.start(now);
+          noise.stop(now + duration);
+        } catch {
+          // ignore audio block if browser disallows
+        }
+      }
+
+      function updateBook() {
+        sheets.forEach((sheet, idx) => {
+          const flipped = idx < currentSheet;
+          sheet.classList.toggle("flipped", flipped);
+          // Proper z-index stacking for left/right halves
+          sheet.style.zIndex = flipped ? idx + 1 : totalSheets - idx;
+        });
+
+        const labels = [
+          "หน้าปก — TUTAตอบรีวิว",
+          "หน้า 1–2 • ภาพรวมระบบ & สิทธิ์ครอบครัว",
+          "หน้า 3–4 • ใช้งานประจำวัน & ทำงานหลายเครื่อง",
+          "หน้า 5–6 • แผนต่อยอด & ลิงก์ด่วน",
+          "ปกหลัง — จบเล่ม",
+        ];
+        document.getElementById("pageIndicator").textContent = labels[currentSheet] || "";
+        document.getElementById("btnPrevPage").disabled = currentSheet === 0;
+        document.getElementById("btnNextPage").disabled = currentSheet === totalSheets;
+      }
+
+      function nextPage() {
+        if (currentSheet >= totalSheets) return;
+        currentSheet++;
+        playPaperTurnSound(false);
+        updateBook();
+      }
+
+      function prevPage() {
+        if (currentSheet <= 0) return;
+        currentSheet--;
+        playPaperTurnSound(true);
+        updateBook();
+      }
+
+      // Click on sheets (ignore clicks on links/buttons inside pages)
+      sheets.forEach((sheet, idx) => {
+        sheet.addEventListener("click", (e) => {
+          if (e.target.closest("a, button")) return;
+          if (idx < currentSheet) prevPage();
+          else nextPage();
+        });
+      });
+
+      document.getElementById("btnNextPage").addEventListener("click", nextPage);
+      document.getElementById("btnPrevPage").addEventListener("click", prevPage);
+      document.getElementById("btnBackToCover").addEventListener("click", () => {
+        currentSheet = 0;
+        playPaperTurnSound(true);
+        updateBook();
+      });
+
+      document.getElementById("btnSoundToggle").addEventListener("click", (e) => {
+        soundEnabled = !soundEnabled;
+        e.target.textContent = soundEnabled ? "เสียงเปิดกระดาษ: เปิด" : "เสียงเปิดกระดาษ: ปิด";
+        e.target.classList.toggle("active", soundEnabled);
+        if (soundEnabled) playPaperTurnSound(false);
+      });
+
+      // Keyboard navigation (Left / Right arrows)
+      window.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowRight") nextPage();
+        else if (e.key === "ArrowLeft") prevPage();
+      });
+
+      // Touch swipe support for mobile/tablet
+      let touchStartX = 0;
+      document.getElementById("book").addEventListener("touchstart", (e) => {
+        touchStartX = e.changedTouches[0].screenX;
+      }, { passive: true });
+      document.getElementById("book").addEventListener("touchend", (e) => {
+        const dx = e.changedTouches[0].screenX - touchStartX;
+        if (dx < -45) nextPage();
+        else if (dx > 45) prevPage();
+      }, { passive: true });
+
+      updateBook();
+    })();
+  </script>
+</body>
+</html>
