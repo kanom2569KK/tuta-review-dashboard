@@ -149,31 +149,79 @@ function cleanupInvalidRows() {
 }
 
 /**
- * 1.5) ดึงคอมเมนต์จริงใต้โพสต์ล่าสุดของเพจ Facebook ผ่าน Meta Graph API (ฟรี 100%)
- * ต้องใส่ FB_PAGE_ID และ FB_PAGE_ACCESS_TOKEN ใน Script Properties
+ * 1.5) ดึงคอมเมนต์จริงใต้โพสต์ล่าสุดของเพจ Facebook ผ่าน Meta Graph API (รองรับหลายเพจ / หลายธุรกิจ ฟรี 100%)
+ * - เพจหลัก (ตลาดสด): FB_PAGE_ID + FB_PAGE_ACCESS_TOKEN ใน Script Properties
+ * - เพจเสริม (เช่น อพาร์ทเม้นท์ย่ากง): FB_EXTRA_PAGES_JSON = [{"id":"...","name":"ย่ากง","businessType":"apartment","token":"..."}]
  */
 function fetchNewFacebookComments() {
   const props = PropertiesService.getScriptProperties();
-  const pageId = props.getProperty("FB_PAGE_ID");
-  const token = props.getProperty("FB_PAGE_ACCESS_TOKEN");
-  if (!pageId || !token) {
-    Logger.log("ยังไม่ได้ตั้งค่า FB_PAGE_ID หรือ FB_PAGE_ACCESS_TOKEN ใน Script Properties");
+  const pages = [];
+
+  const mainPageId = props.getProperty("FB_PAGE_ID");
+  const mainToken = props.getProperty("FB_PAGE_ACCESS_TOKEN");
+  if (mainPageId && mainToken) {
+    pages.push({
+      id: String(mainPageId).trim(),
+      name: BUSINESS_NAME,
+      shortName: "",
+      businessType: "market",
+      token: String(mainToken).trim(),
+    });
+  }
+
+  const extraRaw = props.getProperty("FB_EXTRA_PAGES_JSON");
+  if (extraRaw) {
+    try {
+      const extraList = JSON.parse(extraRaw);
+      if (Array.isArray(extraList)) {
+        for (const p of extraList) {
+          if (p && p.id && p.token) {
+            pages.push({
+              id: String(p.id).trim(),
+              name: String(p.name || "เพจเสริม").trim(),
+              shortName: String(p.shortName || p.name || "").trim(),
+              businessType: String(p.businessType || "general").trim(),
+              token: String(p.token).trim(),
+            });
+          }
+        }
+      }
+    } catch (err) {
+      Logger.log("Invalid FB_EXTRA_PAGES_JSON: " + err);
+    }
+  }
+
+  if (pages.length === 0) {
+    Logger.log("ยังไม่ได้ตั้งค่า FB_PAGE_ID / FB_PAGE_ACCESS_TOKEN หรือ FB_EXTRA_PAGES_JSON ใน Script Properties");
     return { ok: false, added: 0, reason: "missing_fb_config" };
   }
 
   const sheet = getReviewsSheet_();
   const existingIds = getExistingReviewIds_(sheet);
+  let totalAdded = 0;
+  const pageResults = [];
 
+  for (const page of pages) {
+    const r = fetchCommentsForSinglePage_(page, sheet, existingIds);
+    totalAdded += r.added || 0;
+    pageResults.push({ page: page.name, ...r });
+  }
+
+  Logger.log("fetchNewFacebookComments total added: " + totalAdded + " | " + JSON.stringify(pageResults));
+  return { ok: true, added: totalAdded, pages: pageResults };
+}
+
+function fetchCommentsForSinglePage_(page, sheet, existingIds) {
   const fields = encodeURIComponent(
     "id,message,permalink_url,comments.limit(20){id,from,message,created_time,permalink_url}"
   );
   const url =
-    `https://graph.facebook.com/v21.0/${encodeURIComponent(pageId)}/posts?fields=${fields}&limit=10&access_token=${encodeURIComponent(token)}`;
+    `https://graph.facebook.com/v21.0/${encodeURIComponent(page.id)}/posts?fields=${fields}&limit=10&access_token=${encodeURIComponent(page.token)}`;
 
   const res = UrlFetchApp.fetch(url, { muteHttpExceptions: true });
   const data = JSON.parse(res.getContentText() || "{}");
   if (res.getResponseCode() !== 200 || !Array.isArray(data.data)) {
-    Logger.log("Facebook API error (" + res.getResponseCode() + "): " + res.getContentText());
+    Logger.log(`Facebook API error [${page.name}] (${res.getResponseCode()}): ` + res.getContentText());
     return { ok: false, added: 0, error: data.error ? data.error.message : "fb_api_error" };
   }
 
@@ -188,15 +236,29 @@ function fetchNewFacebookComments() {
       if (!text) continue;
 
       // ข้ามคอมเมนต์ที่เพจตัวเองเป็นคนตอบ
-      if (c.from && String(c.from.id) === String(pageId)) continue;
+      if (c.from && String(c.from.id) === String(page.id)) continue;
 
-      const isRentalLead = /เช่า|แผง|ล็อค|ล็อก|ว่าง|ค่าเช่า|สนใจเปิดร้าน|ติดต่อเช่า/.test(text);
+      const isApartment = page.businessType === "apartment";
+      const isLead = isApartment
+        ? /ห้องว่าง|ว่างไหม|ว่างมั้ย|เช่า|รายเดือน|รายวัน|ค่าเช่า|มัดจำ|ประกัน|ค่าน้ำ|ค่าไฟ|เลี้ยงสัตว์|จอดรถ|สนใจห้อง|ดูห้อง|ราคา|ติดต่อ|เบอร์/.test(text)
+        : /เช่า|แผง|ล็อค|ล็อก|ว่าง|ค่าเช่า|สนใจเปิดร้าน|ติดต่อเช่า/.test(text);
+
       const author = (c.from && c.from.name) || "ลูกค้า Facebook";
       const timeStr = c.created_time
         ? Utilities.formatDate(new Date(c.created_time), "Asia/Bangkok", "yyyy-MM-dd HH:mm")
         : Utilities.formatDate(new Date(), "Asia/Bangkok", "yyyy-MM-dd HH:mm");
-      const draft = generateSafeFacebookDraft_(text, isRentalLead);
-      const sourceLabel = isRentalLead ? "Facebook (สนใจเช่าแผง!)" : "Facebook";
+      const draft = generateSafeFacebookDraft_(text, isLead, page);
+
+      let sourceLabel = "Facebook";
+      if (isApartment) {
+        const tag = page.shortName || page.name;
+        sourceLabel = isLead ? `Facebook ${tag} (สนใจเช่าห้อง!)` : `Facebook ${tag}`;
+      } else if (page.shortName) {
+        sourceLabel = isLead ? `Facebook ${page.shortName} (สนใจเช่าแผง!)` : `Facebook ${page.shortName}`;
+      } else {
+        sourceLabel = isLead ? "Facebook (สนใจเช่าแผง!)" : "Facebook";
+      }
+
       const link = c.permalink_url || post.permalink_url || "";
 
       sheet.appendRow([
@@ -218,15 +280,24 @@ function fetchNewFacebookComments() {
     }
   }
 
-  Logger.log("fetchNewFacebookComments added: " + added);
   return { ok: true, added: added };
 }
 
-function generateSafeFacebookDraft_(text, isRentalLead) {
-  if (isRentalLead) {
-    return `ขอบคุณที่สนใจพื้นที่เช่าใน${BUSINESS_NAME}นะ${POLITE_WORD} ทางทีมงานยินดีให้รายละเอียดล็อคว่างและเงื่อนไขการเช่า สามารถทักแชทเพจ (Inbox) หรือโทรสอบถามฝ่ายจัดการตลาดได้เลยนะ${POLITE_WORD}`;
+function generateSafeFacebookDraft_(text, isLead, page) {
+  const bizName = (page && page.name) || BUSINESS_NAME;
+  const bizType = (page && page.businessType) || "market";
+
+  if (bizType === "apartment") {
+    if (isLead) {
+      return `ขอบคุณที่สนใจห้องพักที่${bizName}นะ${POLITE_WORD} ทางทีมงานยินดีแจ้งรายละเอียดห้องว่าง อัตราค่าเช่า และนัดเข้าชมห้องพัก สามารถทักแชทเพจ (Inbox) หรือโทรสอบถามได้เลยนะ${POLITE_WORD}`;
+    }
+    return `ขอบคุณคุณ ลูกค้า ที่แวะมาทักทายและติดตามเพจ${bizName}นะ${POLITE_WORD} หากต้องการสอบถามข้อมูลห้องพักเพิ่มเติม สามารถทักแชทเพจได้ตลอดเลยนะ${POLITE_WORD}`;
   }
-  return `ขอบคุณคุณ ลูกค้า ที่แวะมาทักทายและติดตามเพจ${BUSINESS_NAME}นะ${POLITE_WORD} หากต้องการสอบถามข้อมูลเพิ่มเติม สามารถทักแชทเพจได้ตลอดเลยนะ${POLITE_WORD}`;
+
+  if (isLead) {
+    return `ขอบคุณที่สนใจพื้นที่เช่าใน${bizName}นะ${POLITE_WORD} ทางทีมงานยินดีให้รายละเอียดล็อคว่างและเงื่อนไขการเช่า สามารถทักแชทเพจ (Inbox) หรือโทรสอบถามฝ่ายจัดการตลาดได้เลยนะ${POLITE_WORD}`;
+  }
+  return `ขอบคุณคุณ ลูกค้า ที่แวะมาทักทายและติดตามเพจ${bizName}นะ${POLITE_WORD} หากต้องการสอบถามข้อมูลเพิ่มเติม สามารถทักแชทเพจได้ตลอดเลยนะ${POLITE_WORD}`;
 }
 
 /**

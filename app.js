@@ -435,7 +435,7 @@
       if (activeTab !== "all" && r.status !== activeTab) return false;
       if (starVal !== "all" && String(r.rating) !== starVal) return false;
       if (query) {
-        const hay = `${r.author} ${cleanReviewText(r.text)} ${r.agentDraft} ${r.finalReply}`.toLowerCase();
+        const hay = `${r.author} ${r.source || ""} ${cleanReviewText(r.text)} ${r.agentDraft} ${r.finalReply}`.toLowerCase();
         if (!hay.includes(query)) return false;
       }
       return true;
@@ -476,13 +476,15 @@
     const bodyHtml = cleanedText
       ? `<p class="review-body">${escapeHtml(cleanedText)}</p>`
       : `<p class="review-body empty-body">(ลูกค้าให้คะแนน ${r.rating} ดาว โดยไม่ได้พิมพ์ข้อความ)</p>`;
-    const isFacebook = String(r.source || "").toLowerCase().includes("facebook");
-    const isRentalLead = String(r.source || "").includes("สนใจเช่า");
-    const isDigest = String(r.source || "").includes("สรุปรวม") || /รีวิวธุรกิจของคุณเมื่อเร็วๆ นี้/.test(cleanedText);
+    const rawSource = String(r.source || "").trim();
+    const isFacebook = rawSource.toLowerCase().includes("facebook");
+    const isRentalLead = rawSource.includes("สนใจเช่า");
+    const isDigest = rawSource.includes("สรุปรวม") || /รีวิวธุรกิจของคุณเมื่อเร็วๆ นี้/.test(cleanedText);
+    const fbLabel = rawSource.replace(/\s*\(([^)]+)\)\s*/, " • $1").trim() || "Facebook";
     const sourcePill = isRentalLead
-      ? `<span class="status-pill pill-pending">Facebook • สนใจเช่าแผง!</span>`
+      ? `<span class="status-pill pill-pending">${escapeHtml(fbLabel)}</span>`
       : isFacebook
-      ? `<span class="status-pill pill-risk-med">Facebook</span>`
+      ? `<span class="status-pill pill-risk-med">${escapeHtml(fbLabel)}</span>`
       : isDigest
       ? `<span class="status-pill pill-risk-med">Gmail • สรุปรวมหลายรีวิว</span>`
       : "";
