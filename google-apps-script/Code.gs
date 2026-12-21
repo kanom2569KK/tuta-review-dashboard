@@ -81,6 +81,13 @@ function fetchNewReviewsFromGmail() {
     Logger.log("Facebook sync skipped/error: " + err);
   }
 
+  // ตรวจวันครบกำหนดต่ออายุ Facebook Token (1 ปี) — แจ้งเตือนทางอีเมลพร้อมปุ่มยืนยันคลิกเดียว
+  try {
+    checkFbTokenRenewalReminder_();
+  } catch (err) {
+    Logger.log("FB renewal check error: " + err);
+  }
+
   // ส่งสรุป LINE Flex Message ประจำวัน (ถ้าตั้งค่า LINE_CHANNEL_ACCESS_TOKEN และ LINE_GROUP_ID ไว้แล้ว)
   try {
     sendDailyLineSummary(addedCount + fbAdded);
@@ -485,6 +492,9 @@ function doGet(e) {
     const res = cleanupInvalidRows();
     return jsonResponse_({ ...res, reviews: readAllReviews_() });
   }
+  if (action === "renew_fb_1yr") {
+    return handleFbOneClickRenewal_(e && e.parameter && e.parameter.key);
+  }
   return jsonResponse_({ ok: true, reviews: readAllReviews_() });
 }
 
@@ -762,6 +772,156 @@ function getOrCreateLabel_(name) {
   let label = GmailApp.getUserLabelByName(name);
   if (!label) label = GmailApp.createLabel(name);
   return label;
+}
+
+/* ==================== Facebook 1-Year Renewal Infographic Email ==================== */
+
+/**
+ * ตรวจสอบวันครบกำหนด 1 ปีของ Facebook Token (แจ้งเตือนล่วงหน้า 7 วัน ไปที่ kanom6tu@gmail.com)
+ */
+function checkFbTokenRenewalReminder_() {
+  const props = PropertiesService.getScriptProperties();
+  const expiresStr = props.getProperty("FB_TOKEN_EXPIRES_AT"); // YYYY-MM-DD
+  if (!expiresStr) return;
+
+  const expiresDate = new Date(expiresStr + "T09:00:00+07:00");
+  const now = new Date();
+  const daysLeft = Math.ceil((expiresDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+  const lastReminded = props.getProperty("FB_RENEWAL_REMINDED_FOR");
+
+  if (daysLeft <= 7 && lastReminded !== expiresStr) {
+    sendFbRenewalEmail_(expiresStr, daysLeft);
+    props.setProperty("FB_RENEWAL_REMINDED_FOR", expiresStr);
+  }
+}
+
+/**
+ * ทดสอบส่งอีเมล Infographic แจ้งเตือนต่ออายุ 1 ปี ไปที่ kanom6tu@gmail.com ทันที
+ */
+function testSendRenewalEmail() {
+  const props = PropertiesService.getScriptProperties();
+  const expiresStr = props.getProperty("FB_TOKEN_EXPIRES_AT") || "2027-12-21";
+  return sendFbRenewalEmail_(expiresStr, 7);
+}
+
+function sendFbRenewalEmail_(expiresStr, daysLeft) {
+  const props = PropertiesService.getScriptProperties();
+  let renewKey = props.getProperty("FB_RENEW_SECRET");
+  if (!renewKey) {
+    renewKey = Utilities.getUuid().replace(/-/g, "");
+    props.setProperty("FB_RENEW_SECRET", renewKey);
+  }
+
+  const webAppUrl =
+    "https://script.google.com/macros/s/AKfycbyrc7xSfG2jFY5Lc4GJzSleUDfd5rqt3N7AMzOz0v1RftQFJn98UVqDeTc7uANQ8sq9/exec";
+  const renewUrl = `${webAppUrl}?action=renew_fb_1yr&key=${encodeURIComponent(renewKey)}`;
+  const recipient = "kanom6tu@gmail.com";
+  const subject = `[TUTAตอบรีวิว] แจ้งเตือนต่ออายุการเชื่อมต่อ Facebook เพจ${BUSINESS_NAME} (ครบ 1 ปี)`;
+
+  const htmlBody = `
+  <div style="font-family:'Segoe UI',Tahoma,sans-serif;background:#708A58;padding:24px;margin:0;">
+    <div style="max-width:600px;margin:0 auto;background:#FFF1CA;border:3px solid #2D4F2B;border-radius:16px;overflow:hidden;">
+      <!-- Top CI Banner -->
+      <div style="background:#2D4F2B;color:#FFF1CA;padding:18px 22px;border-bottom:4px solid #FFB823;">
+        <div style="display:inline-block;background:#FFB823;color:#2D4F2B;font-size:12px;font-weight:700;padding:4px 12px;border-radius:999px;margin-bottom:8px;">
+          แจ้งเตือนต่ออายุระบบอัตโนมัติ • ครบกำหนด 1 ปี
+        </div>
+        <h1 style="margin:4px 0 0;font-size:22px;color:#FFF1CA;">ต่ออายุการเชื่อมต่อ Facebook เพจ${BUSINESS_NAME}</h1>
+      </div>
+
+      <!-- Hero 3D Isometric Map Visual -->
+      <img src="${HERO_MAP_URL}" alt="ตลาดอุดมสุขกบินทร์บุรี" style="width:100%;max-height:220px;object-fit:cover;display:block;border-bottom:3px solid #2D4F2B;" />
+
+      <!-- Infographic Summary Boxes -->
+      <div style="padding:20px 22px;color:#2D4F2B;">
+        <p style="margin:0 0 14px;font-size:15px;line-height:1.6;">
+          สวัสดีครับ <strong>คุณ TuTa</strong> — ระบบดึงคอมเมนต์อัตโนมัติจากเพจ <strong>Facebook ${BUSINESS_NAME}</strong> กำลังจะครบกำหนดรอบ 1 ปีแล้วครับ
+        </p>
+
+        <table width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:16px;">
+          <tr>
+            <td width="33%" style="padding:4px;">
+              <div style="background:#2D4F2B;color:#FFB823;border:2px solid #2D4F2B;border-radius:10px;padding:12px 8px;text-align:center;">
+                <div style="font-size:18px;font-weight:700;">Facebook</div>
+                <div style="font-size:11px;color:#FFF1CA;margin-top:3px;">เพจตลาดสด</div>
+              </div>
+            </td>
+            <td width="33%" style="padding:4px;">
+              <div style="background:#FFB823;color:#2D4F2B;border:2px solid #2D4F2B;border-radius:10px;padding:12px 8px;text-align:center;">
+                <div style="font-size:16px;font-weight:700;">${expiresStr}</div>
+                <div style="font-size:11px;color:#2D4F2B;margin-top:3px;">วันครบกำหนด</div>
+              </div>
+            </td>
+            <td width="33%" style="padding:4px;">
+              <div style="background:#708A58;color:#FFF1CA;border:2px solid #2D4F2B;border-radius:10px;padding:12px 8px;text-align:center;">
+                <div style="font-size:18px;font-weight:700;">${daysLeft > 0 ? daysLeft + " วัน" : "ถึงกำหนด"}</div>
+                <div style="font-size:11px;color:#FFF1CA;margin-top:3px;">เวลาที่เหลือ</div>
+              </div>
+            </td>
+          </tr>
+        </table>
+
+        <!-- Visual 1-Click Action Box -->
+        <div style="background:#FFFFFF;border:2px solid #2D4F2B;border-radius:12px;padding:16px;text-align:center;margin-bottom:14px;">
+          <p style="margin:0 0 12px;font-size:14px;font-weight:600;color:#2D4F2B;">
+            ต้องการให้ระบบดึงคอมเมนต์ Facebook และส่งสรุปเข้ากลุ่ม LINE ต่ออีก 1 ปี กดปุ่มด้านล่างเพียงครั้งเดียวครับ:
+          </p>
+          <a href="${renewUrl}" style="display:inline-block;background:#FFB823;color:#2D4F2B;font-size:16px;font-weight:700;text-decoration:none;padding:13px 26px;border-radius:10px;border:2.5px solid #2D4F2B;">
+            ยืนยันต่ออายุอีก 1 ปี (คลิกเดียว)
+          </a>
+        </div>
+
+        <p style="margin:0;font-size:12px;color:#708A58;text-align:center;">
+          ส่งอัตโนมัติจากระบบ TUTAตอบรีวิว &amp; TUTABOT • ฟรี 100% • หากไม่ต้องการต่ออายุสามารถปล่อยผ่านได้เลยครับ
+        </p>
+      </div>
+    </div>
+  </div>`;
+
+  MailApp.sendEmail({
+    to: recipient,
+    subject: subject,
+    htmlBody: htmlBody,
+    body: `แจ้งเตือนต่ออายุการเชื่อมต่อ Facebook เพจ${BUSINESS_NAME} (ครบกำหนด ${expiresStr}) กดยืนยันต่ออายุอีก 1 ปีได้ที่: ${renewUrl}`,
+  });
+
+  Logger.log("Sent FB 1-year renewal infographic email to " + recipient);
+  return { ok: true, sentTo: recipient, expiresAt: expiresStr };
+}
+
+function handleFbOneClickRenewal_(key) {
+  const props = PropertiesService.getScriptProperties();
+  const expected = props.getProperty("FB_RENEW_SECRET");
+  if (!expected || String(key || "") !== expected) {
+    return HtmlService.createHtmlOutput(
+      '<div style="font-family:sans-serif;padding:32px;text-align:center;color:#2D4F2B;"><h2>ลิงก์ไม่ถูกต้องหรือหมดอายุแล้ว</h2></div>'
+    );
+  }
+
+  const nextYear = new Date();
+  nextYear.setFullYear(nextYear.getFullYear() + 1);
+  const nextStr = Utilities.formatDate(nextYear, "Asia/Bangkok", "yyyy-MM-dd");
+  props.setProperty("FB_TOKEN_EXPIRES_AT", nextStr);
+  props.setProperty("FB_RENEW_SECRET", Utilities.getUuid().replace(/-/g, ""));
+  props.deleteProperty("FB_RENEWAL_REMINDED_FOR");
+
+  const html = `
+  <div style="font-family:'Segoe UI',sans-serif;background:#708A58;min-height:100vh;padding:36px 16px;box-sizing:border-box;">
+    <div style="max-width:520px;margin:0 auto;background:#FFF1CA;border:3px solid #2D4F2B;border-radius:16px;padding:28px;text-align:center;color:#2D4F2B;">
+      <div style="display:inline-block;background:#FFB823;color:#2D4F2B;font-weight:700;padding:5px 14px;border-radius:999px;font-size:13px;margin-bottom:12px;">
+        ต่ออายุสำเร็จแล้ว
+      </div>
+      <h1 style="margin:6px 0 10px;font-size:22px;">ยืนยันต่ออายุ Facebook อีก 1 ปีเรียบร้อย!</h1>
+      <p style="font-size:15px;line-height:1.6;">
+        ระบบจะดึงคอมเมนต์เพจ <strong>${BUSINESS_NAME}</strong> และแจ้งเตือนในกลุ่ม LINE ต่อเนื่องจนถึงวันที่ <strong>${nextStr}</strong> ครับ
+      </p>
+      <a href="${DASHBOARD_URL}" style="display:inline-block;margin-top:16px;background:#2D4F2B;color:#FFF1CA;padding:11px 22px;border-radius:10px;text-decoration:none;font-weight:700;">
+        กลับไปที่แดชบอร์ด TUTAตอบรีวิว
+      </a>
+    </div>
+  </div>`;
+
+  return HtmlService.createHtmlOutput(html).setTitle("ต่ออายุ TUTAตอบรีวิว สำเร็จ");
 }
 
 function jsonResponse_(obj) {
